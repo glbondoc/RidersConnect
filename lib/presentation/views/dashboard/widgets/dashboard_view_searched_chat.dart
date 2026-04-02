@@ -42,12 +42,15 @@ class DashboardViewSearchedChat extends StatelessWidget {
     final lengthOfTheChannelMembers = channelMembers.length;
     final currentUserId = context.read<AuthSessionCubit>().state.authUser.id;
     final appLocalizations = AppLocalizations.of(context);
+
     // Find the other user in a one-to-one chat
     Member? otherMember;
 
     if (lengthOfTheChannelMembers > 0) {
       try {
-        otherMember = channelMembers.firstWhere((member) => member.userId != currentUserId);
+        otherMember = channelMembers.firstWhere(
+              (member) => member.userId != currentUserId,
+        );
       } catch (e) {
         // If we can't find another member, default to first member (might be the current user)
         otherMember = channelMembers.isNotEmpty ? channelMembers.first : null;
@@ -57,8 +60,9 @@ class DashboardViewSearchedChat extends StatelessWidget {
     final oneToOneChatMember = otherMember?.user;
 
     // Check if this channel should be shown based on search criteria
-    final isTheSearchedChannelExist = oneToOneChatMember != null &&
-        context.read<ChatManagementCubit>().searchInsideExistingChannels(
+    final isTheSearchedChannelExist =
+        oneToOneChatMember != null &&
+            context.read<ChatManagementCubit>().searchInsideExistingChannels(
               listOfChannels: listOfChannels,
               searchedText: searchedText,
               index: index,
@@ -77,9 +81,12 @@ class DashboardViewSearchedChat extends StatelessWidget {
 
     // Determine name and image based on chat type
     final isOneToOneChat = lengthOfTheChannelMembers == 2;
-    final String displayName =
-        isOneToOneChat ? oneToOneChatMember.name : channel.name ?? appLocalizations?.unnamedGroup ?? '';
-    final String? imageUrl = isOneToOneChat ? oneToOneChatMember.image : channel.image;
+    final String displayName = isOneToOneChat
+        ? oneToOneChatMember.name
+        : channel.name ?? appLocalizations?.unnamedGroup ?? '';
+    final String? imageUrl = isOneToOneChat
+        ? oneToOneChatMember.image
+        : channel.image;
 
     // Get unread count and online status
     final unreadCount = channel.state?.unreadCount ?? 0;
@@ -87,10 +94,13 @@ class DashboardViewSearchedChat extends StatelessWidget {
 
     // Format timestamp for last message
     final lastMessageAt = channel.lastMessageAt;
-    final String timeString = lastMessageAt != null ? _formatTimestamp(lastMessageAt) : '';
+    final String timeString = lastMessageAt != null
+        ? _formatTimestamp(lastMessageAt)
+        : '';
 
     // Check if this is the sender of the last message
-    final isCurrentUserLastMessageSender = lastMessage?.user?.id == currentUserId;
+    final isCurrentUserLastMessageSender =
+        lastMessage?.user?.id == currentUserId;
 
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 8),
@@ -142,7 +152,9 @@ class DashboardViewSearchedChat extends StatelessWidget {
                           child: CustomText(
                             text: displayName,
                             fontSize: 16,
-                            fontWeight: unreadCount > 0 ? FontWeight.w700 : FontWeight.w600,
+                            fontWeight: unreadCount > 0
+                                ? FontWeight.w700
+                                : FontWeight.w600,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -163,50 +175,89 @@ class DashboardViewSearchedChat extends StatelessWidget {
                               CustomText(
                                 text: timeString,
                                 fontSize: 12,
-                                color: unreadCount > 0 ? customIndigoColor : customGreyColor600,
-                                fontWeight: unreadCount > 0 ? FontWeight.w600 : FontWeight.w400,
+                                color: unreadCount > 0
+                                    ? customIndigoColor
+                                    : customGreyColor600,
+                                fontWeight: unreadCount > 0
+                                    ? FontWeight.w600
+                                    : FontWeight.w400,
                               ),
                           ],
                         ),
                       ],
                     ),
                     Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        if (isCurrentUserLastMessageSender && lastMessage != null)
-                          const Padding(
-                            padding: EdgeInsets.only(right: 4),
-                            child: CustomText(
-                              text: 'You: ',
-                              fontSize: 14,
-                              color: customGreyColor800,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
                         Expanded(
-                          child: CustomText(
-                            text: messageText,
-                            fontSize: 14,
-                            color: unreadCount > 0 ? customGreyColor800 : customGreyColor700,
-                            fontWeight: unreadCount > 0 ? FontWeight.w500 : FontWeight.w400,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  if (isCurrentUserLastMessageSender &&
+                                      lastMessage != null)
+                                    const Padding(
+                                      padding: EdgeInsets.only(right: 4),
+                                      child: CustomText(
+                                        text: 'You: ',
+                                        fontSize: 14,
+                                        color: customGreyColor800,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  Expanded(
+                                    child: CustomText(
+                                      text: messageText,
+                                      fontSize: 14,
+                                      color: unreadCount > 0
+                                          ? customGreyColor800
+                                          : customGreyColor700,
+                                      fontWeight: unreadCount > 0
+                                          ? FontWeight.w500
+                                          : FontWeight.w400,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              if (!isOneToOneChat)
+                                const Padding(
+                                  padding: EdgeInsets.only(top: 4),
+                                  child: CustomText(
+                                    text: 'Group Chat',
+                                    fontSize: 12,
+                                    color: customIndigoColor,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                            ],
                           ),
                         ),
                         if (unreadCount > 0)
                           AnimatedContainer(
                             duration: const Duration(milliseconds: 300),
                             margin: const EdgeInsets.only(left: 8),
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
                             decoration: BoxDecoration(
                               gradient: const LinearGradient(
-                                colors: [customIndigoColor, customIndigoColorSecondary],
+                                colors: [
+                                  customIndigoColor,
+                                  customIndigoColorSecondary,
+                                ],
                                 begin: Alignment.topLeft,
                                 end: Alignment.bottomRight,
                               ),
                               borderRadius: BorderRadius.circular(12),
                               boxShadow: [
                                 BoxShadow(
-                                  color: customIndigoColor.withValues(alpha: 0.3),
+                                  color: customIndigoColor.withValues(
+                                    alpha: 0.3,
+                                  ),
                                   blurRadius: 4,
                                   offset: const Offset(0, 2),
                                 ),
@@ -259,7 +310,10 @@ class DashboardViewSearchedChat extends StatelessWidget {
 
   /// Builds the avatar for the channel
   Widget _buildAvatar(String? imageUrl, bool isOneToOneChat) {
-    final Widget placeholderWidget = const CustomProgressIndicator(size: 20, progressIndicatorColor: customIndigoColor);
+    final Widget placeholderWidget = const CustomProgressIndicator(
+      size: 20,
+      progressIndicatorColor: customIndigoColor,
+    );
 
     final Widget defaultAvatar = Container(
       width: 56,
@@ -275,7 +329,13 @@ class DashboardViewSearchedChat extends StatelessWidget {
           ],
         ),
       ),
-      child: Center(child: Icon(isOneToOneChat ? Icons.person : Icons.group, color: customIndigoColor, size: 56 / 2.2)),
+      child: Center(
+        child: Icon(
+          isOneToOneChat ? Icons.person : Icons.group,
+          color: customIndigoColor,
+          size: 56 / 2.2,
+        ),
+      ),
     );
 
     if (imageUrl == null || imageUrl.isEmpty) {
@@ -291,7 +351,11 @@ class DashboardViewSearchedChat extends StatelessWidget {
           shape: BoxShape.circle,
           image: DecorationImage(image: imageProvider, fit: BoxFit.cover),
           boxShadow: [
-            BoxShadow(color: customGreyColor400.withValues(alpha: 0.4), blurRadius: 4, offset: const Offset(0, 2)),
+            BoxShadow(
+              color: customGreyColor400.withValues(alpha: 0.4),
+              blurRadius: 4,
+              offset: const Offset(0, 2),
+            ),
           ],
           border: Border.all(color: white, width: 2),
         ),
@@ -311,22 +375,16 @@ class DashboardViewSearchedChat extends StatelessWidget {
     final difference = now.difference(dateTime);
 
     if (difference.inDays > 365) {
-      // More than a year ago
       return DateFormat('MMM d, yy').format(dateTime);
     } else if (difference.inDays > 7) {
-      // More than a week ago - show date
       return DateFormat('MMM d').format(dateTime);
     } else if (difference.inDays > 0) {
-      // Less than a week but more than a day
-      return DateFormat('E').format(dateTime); // Day name
+      return DateFormat('E').format(dateTime);
     } else if (difference.inHours > 0) {
-      // Today but hours ago
       return DateFormat('h:mm a').format(dateTime);
     } else if (difference.inMinutes > 0) {
-      // Minutes ago
       return '${difference.inMinutes}m ago';
     } else {
-      // Just now
       return 'now';
     }
   }

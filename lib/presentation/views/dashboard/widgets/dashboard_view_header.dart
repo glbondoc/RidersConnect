@@ -105,7 +105,7 @@ class DashboardViewHeader extends StatelessWidget {
                       showDialog(
                         context: context,
                         builder: (context) => AlertDialog(
-                          title: const Text('Join Group by ID'),
+                          title: const Text('Open Group Chat by ID'),
                           content: TextField(
                             controller: controller,
                             decoration: const InputDecoration(hintText: 'Enter Group ID'),
@@ -119,7 +119,7 @@ class DashboardViewHeader extends StatelessWidget {
                                   context.pop();
                                 }
                               },
-                              child: const Text('Join'),
+                              child: const Text('Open'),
                             ),
                           ],
                         ),

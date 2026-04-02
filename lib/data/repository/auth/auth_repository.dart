@@ -23,15 +23,26 @@ class AuthRepository implements IAuthRepository {
       }
 
       final baseUserModel = user.toDomain();
-      
-      // Return a stream that listens to the user's Firestore document
-      return _firestore.collection('users').doc(user.uid).snapshots().map((snapshot) {
+
+      return _firestore.collection('users').doc(user.uid).snapshots().map((
+          snapshot,
+          ) {
         if (snapshot.exists) {
           final userData = snapshot.data();
-          final bool isOnboardingCompleted = userData?['isOnboardingCompleted'] as bool? ?? false;
-          final List<String> friends = (userData?['friends'] as List<dynamic>?)?.map((e) => e as String).toList() ?? const [];
-          final List<String> friendRequests = (userData?['friendRequests'] as List<dynamic>?)?.map((e) => e as String).toList() ?? const [];
-          
+
+          final bool isOnboardingCompleted =
+              userData?['isOnboardingCompleted'] as bool? ?? false;
+          final List<String> friends =
+              (userData?['friends'] as List<dynamic>?)
+                  ?.map((e) => e as String)
+                  .toList() ??
+                  const [];
+          final List<String> friendRequests =
+              (userData?['friendRequests'] as List<dynamic>?)
+                  ?.map((e) => e as String)
+                  .toList() ??
+                  const [];
+
           return baseUserModel.copyWith(
             isOnboardingCompleted: isOnboardingCompleted,
             friends: friends,
@@ -40,6 +51,7 @@ class AuthRepository implements IAuthRepository {
             photoUrl: userData?['photoUrl'] as String?,
           );
         }
+
         return baseUserModel;
       });
     });
@@ -49,23 +61,38 @@ class AuthRepository implements IAuthRepository {
   Future<Option<AuthUserModel>> getSignedInUser() async {
     final user = _firebaseAuth.currentUser;
     if (user == null) return none();
-    
+
     try {
       final baseUserModel = user.toDomain();
       final userDoc = await _firestore.collection('users').doc(user.uid).get();
+
       if (userDoc.exists) {
         final userData = userDoc.data();
-        final bool isOnboardingCompleted = userData?['isOnboardingCompleted'] as bool? ?? false;
-        final List<String> friends = (userData?['friends'] as List<dynamic>?)?.map((e) => e as String).toList() ?? const [];
-        final List<String> friendRequests = (userData?['friendRequests'] as List<dynamic>?)?.map((e) => e as String).toList() ?? const [];
-        
-        return some(baseUserModel.copyWith(
-          isOnboardingCompleted: isOnboardingCompleted,
-          friends: friends,
-          friendRequests: friendRequests,
-        ));
+
+        final bool isOnboardingCompleted =
+            userData?['isOnboardingCompleted'] as bool? ?? false;
+        final List<String> friends =
+            (userData?['friends'] as List<dynamic>?)
+                ?.map((e) => e as String)
+                .toList() ??
+                const [];
+        final List<String> friendRequests =
+            (userData?['friendRequests'] as List<dynamic>?)
+                ?.map((e) => e as String)
+                .toList() ??
+                const [];
+
+        return some(
+          baseUserModel.copyWith(
+            isOnboardingCompleted: isOnboardingCompleted,
+            friends: friends,
+            friendRequests: friendRequests,
+            userName: userData?['userName'] as String?,
+            photoUrl: userData?['photoUrl'] as String?,
+          ),
+        );
       }
-      
+
       return some(baseUserModel);
     } catch (e) {
       debugPrint('Error getting signed in user data: $e');
@@ -79,14 +106,55 @@ class AuthRepository implements IAuthRepository {
       await _firebaseAuth.signOut();
     } catch (e) {
       debugPrint('Error signing out: $e');
-      // We don't rethrow, as signOut should be a silent operation that doesn't fail
     }
   }
 
   String _synthesizeEmail(String username) {
-    // Remove extra spaces and make lowercase for consistency
     final cleanUsername = username.trim().toLowerCase();
     return '$cleanUsername@fluttersocialchat.com';
+  }
+
+  String _extractUsernameFromEmail(String? email) {
+    if (email == null || email.trim().isEmpty) {
+      return 'user';
+    }
+
+    final normalized = email.trim().toLowerCase();
+    if (normalized.contains('@')) {
+      return normalized.split('@').first;
+    }
+
+    return normalized;
+  }
+
+  Map<String, dynamic> _defaultUserDoc({
+    required String uid,
+    String? email,
+    String? displayName,
+    String? username,
+    bool isOnboardingCompleted = true,
+  }) {
+    final resolvedUsername =
+    (username?.trim().isNotEmpty == true)
+        ? username!.trim()
+        : _extractUsernameFromEmail(email);
+
+    final resolvedDisplayName =
+    (displayName?.trim().isNotEmpty == true)
+        ? displayName!.trim()
+        : resolvedUsername;
+
+    return {
+      'userName': resolvedUsername,
+      'displayName': resolvedDisplayName,
+      'username_lower': resolvedUsername.toLowerCase(),
+      'email': email ?? '',
+      'isOnboardingCompleted': isOnboardingCompleted,
+      'createdAt': FieldValue.serverTimestamp(),
+      'lastLogin': FieldValue.serverTimestamp(),
+      'friends': <String>[],
+      'friendRequests': <String>[],
+    };
   }
 
   @override
@@ -95,33 +163,64 @@ class AuthRepository implements IAuthRepository {
     required String password,
   }) async {
     try {
-      final email = _synthesizeEmail(username);
-      
+      final cleanUsername = username.trim();
+      final email = _synthesizeEmail(cleanUsername);
+
       final userCredential = await _firebaseAuth.signInWithEmailAndPassword(
         email: email,
         password: password,
       );
-      
+
       final user = userCredential.user;
       if (user != null) {
         final userDoc = _firestore.collection('users').doc(user.uid);
-        await userDoc.update({
+        final snapshot = await userDoc.get();
+        final existingData = snapshot.data() ?? {};
+
+        final String resolvedDisplayName =
+        (existingData['displayName'] as String?)?.trim().isNotEmpty == true
+            ? (existingData['displayName'] as String).trim()
+            : (user.displayName?.trim().isNotEmpty == true
+            ? user.displayName!.trim()
+            : cleanUsername);
+
+        final List<dynamic> existingFriends =
+            existingData['friends'] as List<dynamic>? ?? [];
+        final List<dynamic> existingFriendRequests =
+            existingData['friendRequests'] as List<dynamic>? ?? [];
+
+        await userDoc.set({
+          'userName': cleanUsername,
+          'displayName': resolvedDisplayName,
+          'username_lower': cleanUsername.toLowerCase(),
+          'email': email,
+          'isOnboardingCompleted':
+          existingData['isOnboardingCompleted'] as bool? ?? true,
           'lastLogin': FieldValue.serverTimestamp(),
-        });
+          'friends': existingFriends,
+          'friendRequests': existingFriendRequests,
+          if (existingData['createdAt'] == null)
+            'createdAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
       }
+
       return right(unit);
     } on FirebaseAuthException catch (e) {
-      if (e.code == 'user-not-found' || e.code == 'wrong-password' || e.code == 'invalid-credential') {
+      if (e.code == 'user-not-found' ||
+          e.code == 'wrong-password' ||
+          e.code == 'invalid-credential') {
         return left(AuthFailureEnum.invalidCredentials);
       } else if (e.code == 'operation-not-allowed') {
         return left(AuthFailureEnum.operationNotAllowed);
       }
+
       debugPrint('Error signing in: ${e.code}');
       return left(AuthFailureEnum.serverError);
     } on FirebaseException catch (e) {
       if (e.code == 'permission-denied') {
         return left(AuthFailureEnum.permissionDenied);
       }
+
       debugPrint('Firebase error: ${e.code}');
       return left(AuthFailureEnum.serverError);
     } catch (e) {
@@ -137,32 +236,34 @@ class AuthRepository implements IAuthRepository {
     required String password,
   }) async {
     try {
-      final email = _synthesizeEmail(username);
-      
-      // Username uniqueness is enforced by Firebase Auth via the synthesized email.
-      // No need to query Firestore before authentication.
+      final cleanUsername = username.trim();
+      final cleanDisplayName = name.trim();
+      final email = _synthesizeEmail(cleanUsername);
+
       final userCredential = await _firebaseAuth.createUserWithEmailAndPassword(
         email: email,
         password: password,
       );
-      
+
       final user = userCredential.user;
       if (user != null) {
-        // Create user document
         final userDoc = _firestore.collection('users').doc(user.uid);
+
         await userDoc.set({
-          'userName': name,                                      // Display name
-          'username_lower': username.trim().toLowerCase(),       // Unique username (lowercase)
+          'userName': cleanUsername,
+          'displayName': cleanDisplayName,
+          'username_lower': cleanUsername.toLowerCase(),
           'email': email,
-          'isOnboardingCompleted': true, // Auto set onboarding to true if we just need chat
+          'isOnboardingCompleted': true,
           'createdAt': FieldValue.serverTimestamp(),
           'lastLogin': FieldValue.serverTimestamp(),
-          'friends': [],                                         // Initialized
-          'friendRequests': [],                                  // Initialized
+          'friends': [],
+          'friendRequests': [],
         });
-        
-        await user.updateDisplayName(name); // set the firebase auth profile name
+
+        await user.updateDisplayName(cleanDisplayName);
       }
+
       return right(unit);
     } on FirebaseAuthException catch (e) {
       if (e.code == 'email-already-in-use') {
@@ -172,12 +273,14 @@ class AuthRepository implements IAuthRepository {
       } else if (e.code == 'operation-not-allowed') {
         return left(AuthFailureEnum.operationNotAllowed);
       }
+
       debugPrint('Error registering: ${e.code}');
       return left(AuthFailureEnum.serverError);
     } on FirebaseException catch (e) {
       if (e.code == 'permission-denied') {
         return left(AuthFailureEnum.permissionDenied);
       }
+
       debugPrint('Firebase error: ${e.code}');
       return left(AuthFailureEnum.serverError);
     } catch (e) {
@@ -191,8 +294,10 @@ class AuthRepository implements IAuthRepository {
     final user = _firebaseAuth.currentUser;
     if (user == null) return;
 
-    await user.updateDisplayName(displayName);
-    await _updateUserDataInFirestore({'userName': displayName});
+    final cleanDisplayName = displayName.trim();
+
+    await user.updateDisplayName(cleanDisplayName);
+    await _updateUserDataInFirestore({'displayName': cleanDisplayName});
   }
 
   @override
@@ -216,8 +321,9 @@ class AuthRepository implements IAuthRepository {
     final Map<String, dynamic> firestoreData = {};
 
     if (displayName != null) {
-      await user.updateDisplayName(displayName);
-      firestoreData['userName'] = displayName;
+      final cleanDisplayName = displayName.trim();
+      await user.updateDisplayName(cleanDisplayName);
+      firestoreData['displayName'] = cleanDisplayName;
     }
 
     if (photoURL != null) {
@@ -241,22 +347,37 @@ class AuthRepository implements IAuthRepository {
     final userDoc = _firestore.collection('users').doc(user.uid);
 
     try {
-      // Optimized: Use transaction to ensure atomic operations
       await _firestore.runTransaction((transaction) async {
         final docSnapshot = await transaction.get(userDoc);
 
         if (docSnapshot.exists) {
-          transaction.update(userDoc, data);
+          transaction.set(userDoc, data, SetOptions(merge: true));
         } else {
-          // Include required fields if creating a new document
+          final email = user.email ?? '';
+          final username = _extractUsernameFromEmail(email);
+          final displayName =
+          (data['displayName'] as String?)?.trim().isNotEmpty == true
+              ? (data['displayName'] as String).trim()
+              : (user.displayName?.trim().isNotEmpty == true
+              ? user.displayName!.trim()
+              : username);
+
           final completeData = {
-            'userName': user.displayName ?? 'User',
+            'userName': username,
+            'displayName': displayName,
+            'username_lower': username.toLowerCase(),
+            'email': email,
             'phoneNumber': user.phoneNumber ?? '',
-            'isOnboardingCompleted': false,
+            'isOnboardingCompleted':
+            data['isOnboardingCompleted'] as bool? ?? false,
             'createdAt': FieldValue.serverTimestamp(),
+            'lastLogin': FieldValue.serverTimestamp(),
+            'friends': [],
+            'friendRequests': [],
             ...data,
           };
-          transaction.set(userDoc, completeData);
+
+          transaction.set(userDoc, completeData, SetOptions(merge: true));
         }
       });
     } catch (e) {
@@ -265,10 +386,14 @@ class AuthRepository implements IAuthRepository {
   }
 
   @override
-  Future<Either<AuthFailureEnum, List<AuthUserModel>>> searchUsersByUsername(String query) async {
+  Future<Either<AuthFailureEnum, List<AuthUserModel>>> searchUsersByUsername(
+      String query,
+      ) async {
     try {
       final lowercaseQuery = query.trim().toLowerCase();
       if (lowercaseQuery.isEmpty) return right([]);
+
+      final currentUserId = _firebaseAuth.currentUser?.uid;
 
       final querySnapshot = await _firestore
           .collection('users')
@@ -277,18 +402,28 @@ class AuthRepository implements IAuthRepository {
           .limit(20)
           .get();
 
-      final users = querySnapshot.docs.map((doc) {
+      final users = querySnapshot.docs
+          .map((doc) {
         final data = doc.data();
         return AuthUserModel(
           id: doc.id,
           phoneNumber: data['phoneNumber'] as String? ?? '',
-          isOnboardingCompleted: data['isOnboardingCompleted'] as bool? ?? false,
+          isOnboardingCompleted:
+          data['isOnboardingCompleted'] as bool? ?? false,
           userName: data['userName'] as String?,
           photoUrl: data['photoUrl'] as String?,
-          friends: (data['friends'] as List<dynamic>?)?.map((e) => e as String).toList() ?? const [],
-          friendRequests: (data['friendRequests'] as List<dynamic>?)?.map((e) => e as String).toList() ?? const [],
+          friends: (data['friends'] as List<dynamic>?)
+              ?.map((e) => e as String)
+              .toList() ??
+              const [],
+          friendRequests: (data['friendRequests'] as List<dynamic>?)
+              ?.map((e) => e as String)
+              .toList() ??
+              const [],
         );
-      }).where((user) => user.id != _firebaseAuth.currentUser?.uid).toList();
+      })
+          .where((user) => user.id != currentUserId)
+          .toList();
 
       return right(users);
     } catch (e) {
@@ -298,16 +433,100 @@ class AuthRepository implements IAuthRepository {
   }
 
   @override
-  Future<Either<AuthFailureEnum, Unit>> sendFriendRequest(String targetUserId) async {
-    final user = _firebaseAuth.currentUser;
-    if (user == null) return left(AuthFailureEnum.serverError);
+  Future<Either<AuthFailureEnum, Unit>> sendFriendRequest(
+      String targetUserId,
+      ) async {
+    final currentUser = _firebaseAuth.currentUser;
+    if (currentUser == null) return left(AuthFailureEnum.serverError);
+
+    if (currentUser.uid == targetUserId) {
+      return left(AuthFailureEnum.serverError);
+    }
 
     try {
-      final targetUserDoc = _firestore.collection('users').doc(targetUserId);
-      await targetUserDoc.set({
-        'friendRequests': FieldValue.arrayUnion([user.uid])
-      }, SetOptions(merge: true));
+      final myDoc = _firestore.collection('users').doc(currentUser.uid);
+      final targetDoc = _firestore.collection('users').doc(targetUserId);
+
+      await _firestore.runTransaction((transaction) async {
+        final mySnapshot = await transaction.get(myDoc);
+        final targetSnapshot = await transaction.get(targetDoc);
+
+        final myData = mySnapshot.data() as Map<String, dynamic>? ?? {};
+        final targetData = targetSnapshot.data() as Map<String, dynamic>? ?? {};
+
+        final myFriends =
+            (myData['friends'] as List?)?.map((e) => e.toString()).toList() ??
+                <String>[];
+        final targetFriends =
+            (targetData['friends'] as List?)?.map((e) => e.toString()).toList() ??
+                <String>[];
+        final targetFriendRequests =
+            (targetData['friendRequests'] as List?)
+                ?.map((e) => e.toString())
+                .toList() ??
+                <String>[];
+
+        if (myFriends.contains(targetUserId) ||
+            targetFriends.contains(currentUser.uid)) {
+          return;
+        }
+
+        if (targetFriendRequests.contains(currentUser.uid)) {
+          return;
+        }
+
+        if (!mySnapshot.exists) {
+          transaction.set(
+            myDoc,
+            _defaultUserDoc(
+              uid: currentUser.uid,
+              email: currentUser.email,
+              displayName: currentUser.displayName,
+            ),
+            SetOptions(merge: true),
+          );
+        }
+
+        if (!targetSnapshot.exists) {
+          transaction.set(
+            targetDoc,
+            _defaultUserDoc(
+              uid: targetUserId,
+              email: targetData['email'] as String?,
+              displayName: targetData['displayName'] as String?,
+              username: targetData['userName'] as String?,
+              isOnboardingCompleted:
+              targetData['isOnboardingCompleted'] as bool? ?? true,
+            ),
+            SetOptions(merge: true),
+          );
+        } else {
+          transaction.set(
+            targetDoc,
+            {
+              'friends': targetData['friends'] ?? <String>[],
+              'friendRequests': targetData['friendRequests'] ?? <String>[],
+            },
+            SetOptions(merge: true),
+          );
+        }
+
+        transaction.set(
+          targetDoc,
+          {
+            'friendRequests': FieldValue.arrayUnion([currentUser.uid]),
+          },
+          SetOptions(merge: true),
+        );
+      });
+
       return right(unit);
+    } on FirebaseException catch (e) {
+      debugPrint('Firebase error sending friend request: ${e.code} ${e.message}');
+      if (e.code == 'permission-denied') {
+        return left(AuthFailureEnum.permissionDenied);
+      }
+      return left(AuthFailureEnum.serverError);
     } catch (e) {
       debugPrint('Error sending friend request: $e');
       return left(AuthFailureEnum.serverError);
@@ -315,26 +534,34 @@ class AuthRepository implements IAuthRepository {
   }
 
   @override
-  Future<Either<AuthFailureEnum, Unit>> acceptFriendRequest(String requesterId) async {
+  Future<Either<AuthFailureEnum, Unit>> acceptFriendRequest(
+      String requesterId,
+      ) async {
     final user = _firebaseAuth.currentUser;
     if (user == null) return left(AuthFailureEnum.serverError);
 
     try {
       final batch = _firestore.batch();
-      
+
       final myDoc = _firestore.collection('users').doc(user.uid);
       final requesterDoc = _firestore.collection('users').doc(requesterId);
 
-      // Add to my friends, remove from my requests
-      batch.update(myDoc, {
-        'friends': FieldValue.arrayUnion([requesterId]),
-        'friendRequests': FieldValue.arrayRemove([requesterId])
-      });
+      batch.set(
+        myDoc,
+        {
+          'friends': FieldValue.arrayUnion([requesterId]),
+          'friendRequests': FieldValue.arrayRemove([requesterId]),
+        },
+        SetOptions(merge: true),
+      );
 
-      // Add me to requester's friends
-      batch.update(requesterDoc, {
-        'friends': FieldValue.arrayUnion([user.uid])
-      });
+      batch.set(
+        requesterDoc,
+        {
+          'friends': FieldValue.arrayUnion([user.uid]),
+        },
+        SetOptions(merge: true),
+      );
 
       await batch.commit();
       return right(unit);
@@ -345,14 +572,20 @@ class AuthRepository implements IAuthRepository {
   }
 
   @override
-  Future<Either<AuthFailureEnum, Unit>> declineFriendRequest(String requesterId) async {
+  Future<Either<AuthFailureEnum, Unit>> declineFriendRequest(
+      String requesterId,
+      ) async {
     final user = _firebaseAuth.currentUser;
     if (user == null) return left(AuthFailureEnum.serverError);
 
     try {
-      await _firestore.collection('users').doc(user.uid).update({
-        'friendRequests': FieldValue.arrayRemove([requesterId])
-      });
+      await _firestore.collection('users').doc(user.uid).set(
+        {
+          'friendRequests': FieldValue.arrayRemove([requesterId]),
+        },
+        SetOptions(merge: true),
+      );
+
       return right(unit);
     } catch (e) {
       debugPrint('Error declining friend request: $e');
@@ -367,17 +600,25 @@ class AuthRepository implements IAuthRepository {
 
     try {
       final batch = _firestore.batch();
-      
+
       final myDoc = _firestore.collection('users').doc(user.uid);
       final friendDoc = _firestore.collection('users').doc(friendId);
 
-      batch.update(myDoc, {
-        'friends': FieldValue.arrayRemove([friendId])
-      });
+      batch.set(
+        myDoc,
+        {
+          'friends': FieldValue.arrayRemove([friendId]),
+        },
+        SetOptions(merge: true),
+      );
 
-      batch.update(friendDoc, {
-        'friends': FieldValue.arrayRemove([user.uid])
-      });
+      batch.set(
+        friendDoc,
+        {
+          'friends': FieldValue.arrayRemove([user.uid]),
+        },
+        SetOptions(merge: true),
+      );
 
       await batch.commit();
       return right(unit);
@@ -388,12 +629,12 @@ class AuthRepository implements IAuthRepository {
   }
 
   @override
-  Future<Either<AuthFailureEnum, List<AuthUserModel>>> getUsersByIds(List<String> userIds) async {
+  Future<Either<AuthFailureEnum, List<AuthUserModel>>> getUsersByIds(
+      List<String> userIds,
+      ) async {
     try {
       if (userIds.isEmpty) return right([]);
 
-      // Firestore whereIn has a limit of 10-30 items usually, 
-      // but for friend requests it should be fine.
       final querySnapshot = await _firestore
           .collection('users')
           .where(FieldPath.documentId, whereIn: userIds)
@@ -401,14 +642,21 @@ class AuthRepository implements IAuthRepository {
 
       final users = querySnapshot.docs.map((doc) {
         final data = doc.data();
+
         return AuthUserModel(
           id: doc.id,
           phoneNumber: data['phoneNumber'] as String? ?? '',
           isOnboardingCompleted: data['isOnboardingCompleted'] as bool? ?? false,
           userName: data['userName'] as String?,
           photoUrl: data['photoUrl'] as String?,
-          friends: (data['friends'] as List<dynamic>?)?.map((e) => e as String).toList() ?? const [],
-          friendRequests: (data['friendRequests'] as List<dynamic>?)?.map((e) => e as String).toList() ?? const [],
+          friends: (data['friends'] as List<dynamic>?)
+              ?.map((e) => e as String)
+              .toList() ??
+              const [],
+          friendRequests: (data['friendRequests'] as List<dynamic>?)
+              ?.map((e) => e as String)
+              .toList() ??
+              const [],
         );
       }).toList();
 

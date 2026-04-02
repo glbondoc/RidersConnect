@@ -4,61 +4,15 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_social_chat/core/di/dependency_injector.dart';
 import 'package:flutter_social_chat/core/interfaces/i_auth_repository.dart';
 import 'package:flutter_social_chat/domain/models/auth/auth_user_model.dart';
-import 'package:flutter_social_chat/core/constants/enums/auth_failure_enum.dart';
 import 'package:flutter_social_chat/presentation/blocs/auth_session/auth_session_cubit.dart';
 import 'package:flutter_social_chat/presentation/blocs/auth_session/auth_session_state.dart';
 import 'package:flutter_social_chat/presentation/design_system/colors.dart';
 import 'package:flutter_social_chat/presentation/design_system/widgets/custom_progress_indicator.dart';
 import 'package:flutter_social_chat/presentation/design_system/widgets/custom_text.dart';
-import 'package:fpdart/fpdart.dart' hide Unit, State;
 import 'package:go_router/go_router.dart';
 
-class FriendRequestsView extends StatefulWidget {
+class FriendRequestsView extends StatelessWidget {
   const FriendRequestsView({super.key});
-
-  @override
-  State<FriendRequestsView> createState() => _FriendRequestsViewState();
-}
-
-class _FriendRequestsViewState extends State<FriendRequestsView> {
-  List<AuthUserModel>? _requesters;
-  bool _isLoading = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _fetchRequesters();
-  }
-
-  Future<void> _fetchRequesters() async {
-    final ids = context.read<AuthSessionCubit>().state.authUser.friendRequests;
-    if (ids.isEmpty) {
-      if (mounted) {
-        setState(() {
-          _requesters = [];
-          _isLoading = false;
-        });
-      }
-      return;
-    }
-
-    final result = await getIt<IAuthRepository>().getUsersByIds(ids);
-    result.fold(
-      (failure) {
-        if (mounted) {
-          setState(() => _isLoading = false);
-        }
-      },
-      (users) {
-        if (mounted) {
-          setState(() {
-            _requesters = users;
-            _isLoading = false;
-          });
-        }
-      },
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -76,55 +30,74 @@ class _FriendRequestsViewState extends State<FriendRequestsView> {
       body: BlocBuilder<AuthSessionCubit, AuthSessionState>(
         builder: (context, state) {
           final ids = state.authUser.friendRequests;
-          
+
           if (ids.isEmpty) {
             return const Center(child: CustomText(text: 'No pending requests'));
           }
 
-          return FutureBuilder<Either<AuthFailureEnum, List<AuthUserModel>>>(
+          return FutureBuilder(
             future: getIt<IAuthRepository>().getUsersByIds(ids),
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) {
-                return const Center(child: CustomProgressIndicator(progressIndicatorColor: customIndigoColor));
+                return const Center(
+                  child: CustomProgressIndicator(progressIndicatorColor: customIndigoColor),
+                );
               }
-              
-              if (!snapshot.hasData || snapshot.data!.isLeft()) {
+
+              if (!snapshot.hasData) {
                 return const Center(child: CustomText(text: 'Error loading requests'));
               }
 
-              final users = snapshot.data!.getOrElse((_) => []);
-              
-              if (users.isEmpty) {
-                return const Center(child: CustomText(text: 'No pending requests'));
-              }
+              final result = snapshot.data!;
+              return result.fold(
+                    (_) => const Center(child: CustomText(text: 'Error loading requests')),
+                    (users) {
+                  if (users.isEmpty) {
+                    return const Center(child: CustomText(text: 'No pending requests'));
+                  }
 
-              return ListView.builder(
-                itemCount: users.length,
-                itemBuilder: (context, index) {
-                  final user = users[index];
-                  return ListTile(
-                    leading: CircleAvatar(
-                      backgroundImage: user.photoUrl != null && user.photoUrl!.isNotEmpty
-                          ? NetworkImage(user.photoUrl!)
-                          : null,
-                      child: user.photoUrl == null || user.photoUrl!.isEmpty
-                          ? const Icon(Icons.person)
-                          : null,
-                    ),
-                    title: CustomText(text: user.userName ?? 'Unknown User', fontWeight: FontWeight.w600),
-                    subtitle: CustomText(text: '@${user.userName?.toLowerCase().replaceAll(' ', '')}', fontSize: 12, color: customGreyColor600),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          icon: const Icon(Icons.check_circle, color: Colors.green),
-                          onPressed: () => context.read<AuthSessionCubit>().acceptFriendRequest(user.id),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.cancel, color: Colors.red),
-                          onPressed: () => context.read<AuthSessionCubit>().declineFriendRequest(user.id),
-                        ),
-                      ],
+                  return RefreshIndicator(
+                    color: customIndigoColor,
+                    onRefresh: () async {
+                      await Future<void>.delayed(const Duration(milliseconds: 250));
+                    },
+                    child: ListView.builder(
+                      itemCount: users.length,
+                      itemBuilder: (context, index) {
+                        final AuthUserModel user = users[index];
+                        return ListTile(
+                          leading: CircleAvatar(
+                            backgroundImage: user.photoUrl != null && user.photoUrl!.isNotEmpty
+                                ? NetworkImage(user.photoUrl!)
+                                : null,
+                            child: user.photoUrl == null || user.photoUrl!.isEmpty
+                                ? const Icon(Icons.person)
+                                : null,
+                          ),
+                          title: CustomText(
+                            text: user.userName ?? 'Unknown User',
+                            fontWeight: FontWeight.w600,
+                          ),
+                          subtitle: CustomText(
+                            text: '@${(user.userName ?? 'user').toLowerCase().replaceAll(' ', '')}',
+                            fontSize: 12,
+                            color: customGreyColor600,
+                          ),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                icon: const Icon(Icons.check_circle, color: Colors.green),
+                                onPressed: () => context.read<AuthSessionCubit>().acceptFriendRequest(user.id),
+                              ),
+                              IconButton(
+                                icon: const Icon(Icons.cancel, color: Colors.red),
+                                onPressed: () => context.read<AuthSessionCubit>().declineFriendRequest(user.id),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
                     ),
                   );
                 },

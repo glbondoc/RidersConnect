@@ -1,4 +1,4 @@
-# Flutter Social Chat
+ Flutter Social Chat
 
 ![Flutter Version](https://img.shields.io/badge/Flutter-3.0.0+-blue.svg)
 ![License](https://img.shields.io/badge/License-MIT-green.svg)

@@ -1,6 +1,6 @@
 import 'package:equatable/equatable.dart';
-import 'package:stream_chat_flutter/stream_chat_flutter.dart';
 import 'package:flutter_social_chat/core/constants/enums/chat_failure_enum.dart';
+import 'package:stream_chat_flutter/stream_chat_flutter.dart';
 
 class ChatManagementState extends Equatable {
   const ChatManagementState({
@@ -31,18 +31,18 @@ class ChatManagementState extends Equatable {
 
   @override
   List<Object?> get props => [
-        isInProgress,
-        isChannelNameValid,
-        isChannelCreated,
-        isCapturedPhotoSent,
-        channelName,
-        userIndex,
-        listOfSelectedUserIDs,
-        listOfSelectedUsers,
-        currentUserChannels,
-        activatedChannel,
-        error,
-      ];
+    isInProgress,
+    isChannelNameValid,
+    isChannelCreated,
+    isCapturedPhotoSent,
+    channelName,
+    userIndex,
+    listOfSelectedUserIDs,
+    listOfSelectedUsers,
+    currentUserChannels,
+    activatedChannel,
+    error,
+  ];
 
   ChatManagementState copyWith({
     bool? isInProgress,
@@ -54,8 +54,8 @@ class ChatManagementState extends Equatable {
     Set<String>? listOfSelectedUserIDs,
     Set<User>? listOfSelectedUsers,
     List<Channel>? currentUserChannels,
-    Channel? activatedChannel,
-    ChatFailureEnum? error,
+    Object? activatedChannel = _sentinel,
+    Object? error = _sentinel,
   }) {
     return ChatManagementState(
       isInProgress: isInProgress ?? this.isInProgress,
@@ -67,10 +67,16 @@ class ChatManagementState extends Equatable {
       listOfSelectedUserIDs: listOfSelectedUserIDs ?? this.listOfSelectedUserIDs,
       listOfSelectedUsers: listOfSelectedUsers ?? this.listOfSelectedUsers,
       currentUserChannels: currentUserChannels ?? this.currentUserChannels,
-      activatedChannel: activatedChannel ?? this.activatedChannel,
-      error: error ?? this.error,
+      activatedChannel: identical(activatedChannel, _sentinel)
+          ? this.activatedChannel
+          : activatedChannel as Channel?,
+      error: identical(error, _sentinel)
+          ? this.error
+          : error as ChatFailureEnum?,
     );
   }
 
   factory ChatManagementState.empty() => const ChatManagementState();
 }
+
+const Object _sentinel = Object();

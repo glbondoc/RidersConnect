@@ -158,6 +158,9 @@ class ChatRepository implements IChatRepository {
 
       final randomId = const Uuid().v1();
 
+      final currentUser = _streamChatClient.state.currentUser;
+      final currentUserId = currentUser?.id;
+
       final channel = _streamChatClient.channel(
         'messaging',
         id: randomId,
@@ -166,6 +169,8 @@ class ChatRepository implements IChatRepository {
           'name': channelName,
           'image': channelImageUrl,
           'created_at': DateTime.now().toIso8601String(),
+          'is_group_chat': listOfMemberIDs.length > 2 || channelName == 'Group Chat',
+          if (currentUserId != null) 'group_admin_id': currentUserId,
         },
       );
 

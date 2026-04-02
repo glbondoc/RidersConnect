@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_social_chat/core/constants/enums/router_enum.dart';
 import 'package:flutter_social_chat/presentation/blocs/auth_session/auth_session_cubit.dart';
 import 'package:flutter_social_chat/presentation/blocs/chat_management/chat_management_cubit.dart';
 import 'package:flutter_social_chat/presentation/blocs/chat_management/chat_management_state.dart';
@@ -8,13 +9,16 @@ import 'package:flutter_social_chat/presentation/design_system/colors.dart';
 import 'package:flutter_social_chat/presentation/design_system/widgets/custom_app_bar.dart';
 import 'package:flutter_social_chat/presentation/design_system/widgets/custom_progress_indicator.dart';
 import 'package:flutter_social_chat/presentation/design_system/widgets/popscope_scaffold.dart';
-import 'package:flutter_social_chat/core/constants/enums/router_enum.dart';
+import 'package:flutter_social_chat/presentation/views/create_chat/widgets/create_chat_view_body.dart';
 import 'package:go_router/go_router.dart';
 import 'package:stream_chat_flutter/stream_chat_flutter.dart';
-import 'package:flutter_social_chat/presentation/views/create_chat/widgets/create_chat_view_body.dart';
 
 class CreateChatView extends StatefulWidget {
-  const CreateChatView({super.key, required this.userListController, this.isCreateNewChatPageForCreatingGroup});
+  const CreateChatView({
+    super.key,
+    required this.userListController,
+    this.isCreateNewChatPageForCreatingGroup,
+  });
 
   final StreamUserListController userListController;
   final bool? isCreateNewChatPageForCreatingGroup;
@@ -30,11 +34,10 @@ class _CreateChatViewState extends State<CreateChatView> {
   @override
   void initState() {
     super.initState();
-    // If the controller is active, use it. Otherwise create a new one
+
     if (widget.userListController.client.state.currentUser != null) {
       _userListController = widget.userListController;
     } else {
-      // Create a new controller if the provided one is not valid
       _isControllerOwned = true;
       _userListController = _createFreshController();
     }
@@ -42,7 +45,6 @@ class _CreateChatViewState extends State<CreateChatView> {
 
   @override
   void dispose() {
-    // Only dispose the controller if we created it
     if (_isControllerOwned) {
       _userListController.dispose();
     }
@@ -58,13 +60,15 @@ class _CreateChatViewState extends State<CreateChatView> {
       throw Exception('Cannot create user list controller: No authenticated user found');
     }
 
-    // Filter to only show users who are friends
     return StreamUserListController(
       client: client,
       limit: 25,
       filter: Filter.and([
         Filter.notEqual('id', currentUser.id),
-        if (friends.isNotEmpty) Filter.in_('id', friends) else Filter.equal('id', 'non-existent-id'),
+        if (friends.isNotEmpty)
+          Filter.in_('id', friends)
+        else
+          Filter.equal('id', 'non-existent-id'),
       ]),
       sort: [const SortOption('name', direction: 1)],
     );
@@ -78,10 +82,17 @@ class _CreateChatViewState extends State<CreateChatView> {
   @override
   Widget build(BuildContext context) {
     return BlocListener<ChatManagementCubit, ChatManagementState>(
-      listener: (context, state) {
+      listener: (context, state) async {
         if (state.isChannelCreated && state.activatedChannel != null) {
-          context.push(RouterEnum.chatView.routeName, extra: state.activatedChannel);
-          context.read<ChatManagementCubit>().reset();
+          final channel = state.activatedChannel!;
+          await context.push(
+            RouterEnum.chatView.routeName,
+            extra: channel,
+          );
+
+          if (mounted) {
+            context.read<ChatManagementCubit>().reset();
+          }
         }
       },
       child: PopScopeScaffold(
@@ -100,13 +111,16 @@ class _CreateChatViewState extends State<CreateChatView> {
         body: BlocBuilder<ChatManagementCubit, ChatManagementState>(
           builder: (context, state) {
             if (state.isInProgress) {
-              return const CustomProgressIndicator(progressIndicatorColor: customIndigoColor);
-            } else {
-              return CreateChatViewBody(
-                userListController: _userListController,
-                isCreateNewChatPageForCreatingGroup: widget.isCreateNewChatPageForCreatingGroup,
+              return const CustomProgressIndicator(
+                progressIndicatorColor: customIndigoColor,
               );
             }
+
+            return CreateChatViewBody(
+              userListController: _userListController,
+              isCreateNewChatPageForCreatingGroup:
+              widget.isCreateNewChatPageForCreatingGroup,
+            );
           },
         ),
       ),
