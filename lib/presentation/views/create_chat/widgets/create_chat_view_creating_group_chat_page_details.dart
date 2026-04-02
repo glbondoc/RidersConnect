@@ -6,7 +6,7 @@ import 'package:flutter_social_chat/presentation/design_system/colors.dart';
 import 'package:flutter_social_chat/presentation/design_system/widgets/custom_text.dart';
 import 'package:flutter_social_chat/presentation/views/create_chat/widgets/create_chat_view_group_name_form_field.dart';
 import 'package:flutter_social_chat/presentation/views/create_chat/widgets/create_chat_view_new_chat_button.dart';
-import 'package:flutter_gen/gen_l10n/app_localizations.dart';
+import 'package:flutter_social_chat/l10n/app_localizations.dart';
 
 class CreateChatViewCreatingGroupChatPageDetails extends StatelessWidget {
   const CreateChatViewCreatingGroupChatPageDetails({
@@ -60,17 +60,17 @@ class CreateChatViewCreatingGroupChatPageDetails extends StatelessWidget {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                           decoration: BoxDecoration(
-                            color: state.listOfSelectedUserIDs.length >= 2
+                            color: state.listOfSelectedUserIDs.length >= 1
                                 ? successColor.withValues(alpha: 0.1)
                                 : customOrangeColor.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: CustomText(
-                            text: state.listOfSelectedUserIDs.length >= 2
+                            text: state.listOfSelectedUserIDs.length >= 1
                                 ? appLocalizations?.enough ?? ''
                                 : appLocalizations?.min2Required ?? '',
                             fontSize: 12,
-                            color: state.listOfSelectedUserIDs.length >= 2 ? successColor : customOrangeColor,
+                            color: state.listOfSelectedUserIDs.length >= 1 ? successColor : customOrangeColor,
                             fontWeight: FontWeight.w500,
                           ),
                         ),

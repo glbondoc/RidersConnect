@@ -1,0 +1,23 @@
+﻿Analyzing flutter_social_chat...                                
+
+warning - 'strong-mode' isn't a recognized lint rule - analysis_options.yaml:46:3 - undefined_lint
+  error - The method 'BottomTabView' isn't defined for the type 'AppRouter' - lib\core\init\router\app_router.dart:61:13 - undefined_method
+  error - The name 'DashboardView' isn't a class - lib\core\init\router\app_router.dart:71:23 - creation_with_non_type
+   info - 'SortOption' is deprecated and shouldn't be used. Use SortOption.desc or SortOption.asc instead - lib\core\init\router\app_router.dart:152:20 - deprecated_member_use
+   info - Missing a required trailing comma - lib\presentation\blocs\login\login_cubit.dart:15:6 - require_trailing_commas
+   info - Missing a required trailing comma - lib\presentation\blocs\login\login_cubit.dart:22:6 - require_trailing_commas
+   info - Missing a required trailing comma - lib\presentation\blocs\login\login_cubit.dart:31:6 - require_trailing_commas
+   info - Missing a required trailing comma - lib\presentation\blocs\login\login_cubit.dart:41:6 - require_trailing_commas
+warning - The value of the field '_authRepository' isn't used - lib\presentation\blocs\phone_number_sign_in\phone_number_sign_in_cubit.dart:12:25 - unused_field
+warning - The declaration '_handleError' isn't referenced - lib\presentation\blocs\phone_number_sign_in\phone_number_sign_in_cubit.dart:137:8 - unused_element
+   info - Missing a required trailing comma - lib\presentation\blocs\register\register_cubit.dart:15:6 - require_trailing_commas
+   info - Missing a required trailing comma - lib\presentation\blocs\register\register_cubit.dart:22:6 - require_trailing_commas
+   info - Missing a required trailing comma - lib\presentation\blocs\register\register_cubit.dart:29:6 - require_trailing_commas
+   info - Missing a required trailing comma - lib\presentation\blocs\register\register_cubit.dart:38:6 - require_trailing_commas
+   info - Missing a required trailing comma - lib\presentation\blocs\register\register_cubit.dart:49:6 - require_trailing_commas
+   info - 'SortOption' is deprecated and shouldn't be used. Use SortOption.desc or SortOption.asc instead - lib\presentation\views\create_chat\create_chat_view.dart:63:20 - deprecated_member_use
+   info - 'SortOption' is deprecated and shouldn't be used. Use SortOption.desc or SortOption.asc instead - lib\presentation\views\dashboard\dashboard_view.dart:177:36 - deprecated_member_use
+   info - 'SortOption' is deprecated and shouldn't be used. Use SortOption.desc or SortOption.asc instead - lib\presentation\views\dashboard\widgets\dashboard_view_animated_chat_button.dart:83:20 - deprecated_member_use
+warning - Unused import: 'package:flutter_social_chat/core/constants/enums/router_enum.dart' - lib\presentation\views\sign_in\sign_in_view.dart:6:8 - unused_import
+warning - Unused import: 'package:go_router/go_router.dart' - lib\presentation\views\sign_in\sign_in_view.dart:16:8 - unused_import
+

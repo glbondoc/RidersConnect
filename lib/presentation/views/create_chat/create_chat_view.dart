@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_social_chat/presentation/blocs/auth_session/auth_session_cubit.dart';
 import 'package:flutter_social_chat/presentation/blocs/chat_management/chat_management_cubit.dart';
 import 'package:flutter_social_chat/presentation/blocs/chat_management/chat_management_state.dart';
 import 'package:flutter_social_chat/presentation/design_system/colors.dart';
@@ -51,15 +52,20 @@ class _CreateChatViewState extends State<CreateChatView> {
   StreamUserListController _createFreshController() {
     final client = StreamChat.of(context).client;
     final currentUser = client.state.currentUser;
+    final friends = context.read<AuthSessionCubit>().state.authUser.friends;
 
     if (currentUser == null) {
       throw Exception('Cannot create user list controller: No authenticated user found');
     }
 
+    // Filter to only show users who are friends
     return StreamUserListController(
       client: client,
       limit: 25,
-      filter: Filter.and([Filter.notEqual('id', currentUser.id)]),
+      filter: Filter.and([
+        Filter.notEqual('id', currentUser.id),
+        if (friends.isNotEmpty) Filter.in_('id', friends) else Filter.equal('id', 'non-existent-id'),
+      ]),
       sort: [const SortOption('name', direction: 1)],
     );
   }
@@ -73,9 +79,9 @@ class _CreateChatViewState extends State<CreateChatView> {
   Widget build(BuildContext context) {
     return BlocListener<ChatManagementCubit, ChatManagementState>(
       listener: (context, state) {
-        if (state.isChannelCreated) {
+        if (state.isChannelCreated && state.activatedChannel != null) {
+          context.push(RouterEnum.chatView.routeName, extra: state.activatedChannel);
           context.read<ChatManagementCubit>().reset();
-          context.go(RouterEnum.dashboardView.routeName);
         }
       },
       child: PopScopeScaffold(

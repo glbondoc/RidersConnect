@@ -96,35 +96,7 @@ class PhoneNumberSignInCubit extends Cubit<PhoneNumberSignInState> {
 
   /// Verifies the SMS code entered by the user
   void verifySmsCode() {
-    if (state.isInProgress) return;
-
-    state.verificationIdOption.fold(
-      () {
-        // Verification id does not exist. This should not happen.
-        emit(state.copyWith(failureMessageOption: some(AuthFailureEnum.sessionExpired), isInProgress: false));
-      },
-      (String verificationId) async {
-        emit(state.copyWith(isInProgress: true, failureMessageOption: none()));
-
-        try {
-          final Either<AuthFailureEnum, Unit> failureOrSuccess =
-              await _authRepository.verifySmsCode(smsCode: state.smsCode, verificationId: verificationId);
-
-          if (isClosed) return;
-
-          failureOrSuccess.fold(
-            (AuthFailureEnum failure) {
-              emit(state.copyWith(failureMessageOption: some(failure), isInProgress: false));
-            },
-            (Unit _) {
-              emit(state.copyWith(isInProgress: false));
-            },
-          );
-        } catch (e) {
-          _handleError('verifySmsCode', e);
-        }
-      },
-    );
+    emit(state.copyWith(failureMessageOption: some(AuthFailureEnum.serverError), isInProgress: false));
   }
 
   /// Initiates the phone number sign-in process
@@ -155,50 +127,7 @@ class PhoneNumberSignInCubit extends Cubit<PhoneNumberSignInState> {
     int? resendToken,
     required bool isResend,
   }) {
-    try {
-      _phoneNumberSignInSubscription = _authRepository
-          .signInWithPhoneNumber(
-        phoneNumber: phoneNumber,
-        timeout: verificationCodeTimeout,
-        resendToken: resendToken,
-      )
-          .listen(
-        (Either<AuthFailureEnum, (String, int?)> failureOrVerificationId) {
-          if (isClosed) return;
-
-          failureOrVerificationId.fold(
-            (AuthFailureEnum failure) {
-              emit(state.copyWith(failureMessageOption: some(failure), isInProgress: false));
-            },
-            ((String, int?) verificationIdResendTokenPair) {
-              final verificationId = verificationIdResendTokenPair.$1;
-              final newResendToken = verificationIdResendTokenPair.$2;
-
-              // For resend operations, we keep the existing verification ID to prevent navigation
-              final verificationIdOption =
-                  isResend && state.verificationIdOption.isSome() ? state.verificationIdOption : some(verificationId);
-
-              emit(
-                state.copyWith(
-                  verificationIdOption: verificationIdOption,
-                  isInProgress: false,
-                  isPhoneNumberInputValidated: true,
-                  phoneNumberAndResendTokenPair: (phoneNumber, newResendToken),
-                ),
-              );
-            },
-          );
-        },
-        onError: (error) => _handleError('signInWithPhoneNumber', error),
-        onDone: () {
-          if (isResend && state.isInProgress) {
-            emit(state.copyWith(isInProgress: false));
-          }
-        },
-      );
-    } catch (e) {
-      _handleError('signInWithPhoneNumber', e);
-    }
+    emit(state.copyWith(failureMessageOption: some(AuthFailureEnum.serverError), isInProgress: false));
   }
 
   /// Handles errors that occur during authentication process

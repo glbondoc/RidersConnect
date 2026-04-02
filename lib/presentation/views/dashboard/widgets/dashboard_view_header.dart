@@ -1,6 +1,11 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_gen/gen_l10n/app_localizations.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_social_chat/l10n/app_localizations.dart';
 import 'package:flutter_social_chat/core/constants/enums/router_enum.dart';
+import 'package:flutter_social_chat/presentation/blocs/auth_session/auth_session_cubit.dart';
+import 'package:flutter_social_chat/presentation/blocs/auth_session/auth_session_state.dart';
+import 'package:flutter_social_chat/presentation/blocs/chat_management/chat_management_cubit.dart';
 import 'package:flutter_social_chat/presentation/design_system/colors.dart';
 import 'package:flutter_social_chat/presentation/design_system/widgets/custom_text.dart';
 import 'package:flutter_social_chat/presentation/views/dashboard/widgets/dashboard_view_messages_card.dart';
@@ -26,64 +31,132 @@ class DashboardViewHeader extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: customIndigoColor.withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Row(
-                      spacing: 8,
-                      children: [
-                        const SizedBox(
-                          width: 8,
-                          height: 8,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(color: successColor, shape: BoxShape.circle),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: customOrangeColor.withValues(alpha: 0.2),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: 8,
+                        children: [
+                          const SizedBox(
+                            width: 8,
+                            height: 8,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(color: successColor, shape: BoxShape.circle),
+                            ),
                           ),
-                        ),
-                        CustomText(
-                          text: AppLocalizations.of(context)?.online ?? '',
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: customIndigoColor,
-                        ),
-                      ],
+                          CustomText(
+                            text: AppLocalizations.of(context)?.online ?? '',
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: customOrangeColor,
+                          ),
+                        ],
+                      ),
                     ),
+                    CustomText(
+                      text: AppLocalizations.of(context)?.dashboard ?? '',
+                      fontSize: 36,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ],
+                ),
+              ),
+              Row(
+                children: [
+                  BlocBuilder<AuthSessionCubit, AuthSessionState>(
+                    builder: (context, state) {
+                      final requestCount = state.authUser.friendRequests.length;
+                      return Stack(
+                        children: [
+                          IconButton(
+                            onPressed: () => context.push(RouterEnum.friendRequestsView.routeName),
+                            icon: Icon(CupertinoIcons.person_badge_plus, color: customOrangeColor, size: 28),
+                          ),
+                          if (requestCount > 0)
+                            Positioned(
+                              right: 8,
+                              top: 8,
+                              child: Container(
+                                padding: const EdgeInsets.all(4),
+                                decoration: const BoxDecoration(color: Colors.red, shape: BoxShape.circle),
+                                constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+                                child: Text(
+                                  '$requestCount',
+                                  style: const TextStyle(color: white, fontSize: 10, fontWeight: FontWeight.bold),
+                                  textAlign: TextAlign.center,
+                                ),
+                              ),
+                            ),
+                        ],
+                      );
+                    },
                   ),
-                  CustomText(
-                    text: AppLocalizations.of(context)?.dashboard ?? '',
-                    fontSize: 36,
-                    fontWeight: FontWeight.w800,
+                  IconButton(
+                    onPressed: () {
+                      final controller = TextEditingController();
+                      showDialog(
+                        context: context,
+                        builder: (context) => AlertDialog(
+                          title: const Text('Join Group by ID'),
+                          content: TextField(
+                            controller: controller,
+                            decoration: const InputDecoration(hintText: 'Enter Group ID'),
+                          ),
+                          actions: [
+                            TextButton(onPressed: () => context.pop(), child: const Text('Cancel')),
+                            ElevatedButton(
+                              onPressed: () {
+                                if (controller.text.isNotEmpty) {
+                                  context.read<ChatManagementCubit>().joinChannel(channelId: controller.text);
+                                  context.pop();
+                                }
+                              },
+                              child: const Text('Join'),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                    icon: Icon(CupertinoIcons.group, color: customOrangeColor, size: 28),
+                  ),
+                  IconButton(
+                    onPressed: () => context.push(RouterEnum.userSearchView.routeName),
+                    icon: Icon(CupertinoIcons.search, color: customOrangeColor, size: 28),
+                  ),
+                  const SizedBox(width: 8),
+                  GestureDetector(
+                    onTap: () => context.go(RouterEnum.profileView.routeName),
+                    child: Container(
+                      width: 54,
+                      height: 54,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: const LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [customOrangeColor, customOrangeColorSecondary],
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: customGreyColor400.withValues(alpha: 0.3),
+                            blurRadius: 10,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                        border: Border.all(color: white, width: 3),
+                      ),
+                      child: _buildUserAvatar(context),
+                    ),
                   ),
                 ],
-              ),
-              GestureDetector(
-                onTap: () => context.go(RouterEnum.profileView.routeName),
-                child: Container(
-                  width: 54,
-                  height: 54,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [customIndigoColor, customIndigoColorSecondary],
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: customGreyColor400.withValues(alpha: 0.3),
-                        blurRadius: 10,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                    border: Border.all(color: white, width: 3),
-                  ),
-                  child: _buildUserAvatar(context),
-                ),
               ),
             ],
           ),

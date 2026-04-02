@@ -4,7 +4,7 @@ import 'package:flutter_social_chat/presentation/blocs/chat_management/chat_mana
 import 'package:flutter_social_chat/presentation/blocs/chat_management/chat_management_state.dart';
 import 'package:flutter_social_chat/presentation/design_system/colors.dart';
 import 'package:flutter_social_chat/presentation/design_system/widgets/custom_text.dart';
-import 'package:flutter_gen/gen_l10n/app_localizations.dart';
+import 'package:flutter_social_chat/l10n/app_localizations.dart';
 
 class CreateChatViewNewChatButton extends StatefulWidget {
   const CreateChatViewNewChatButton({
@@ -52,25 +52,29 @@ class _CreateChatViewNewChatButtonState extends State<CreateChatViewNewChatButto
         // For group chat: require valid name AND at least 2 selected users
         // For private chat: require only 1 selected user
         final bool isUserSelected = state.listOfSelectedUserIDs.isNotEmpty;
-        final bool hasEnoughUsers =
-            widget.isCreateNewChatPageForCreatingGroup ? state.listOfSelectedUserIDs.length >= 2 : isUserSelected;
+        final bool hasEnoughUsers = isUserSelected; // Allow 1+ friends for both group and private
 
-        final bool shouldEnableButton = hasEnoughUsers &&
-            (widget.isCreateNewChatPageForCreatingGroup ? state.isChannelNameValid : true) &&
-            !state.isInProgress;
+        final bool shouldEnableButton = hasEnoughUsers && !state.isInProgress;
 
         // Get appropriate button text based on state
-        final String buttonText = state.isInProgress
-            ? (widget.isCreateNewChatPageForCreatingGroup
-                ? appLocalizations?.creatingGroup ?? ''
-                : appLocalizations?.startingChat ?? '')
-            : widget.isCreateNewChatPageForCreatingGroup
-                ? (shouldEnableButton
-                    ? (appLocalizations?.startGroupChat ?? '')
-                    : (appLocalizations?.chatButtonDisabled ?? ''))
-                : (shouldEnableButton
-                    ? (appLocalizations?.startPrivateChat ?? '')
-                    : (appLocalizations?.selectUserToChat ?? ''));
+        String buttonText;
+        if (state.isInProgress) {
+          buttonText = widget.isCreateNewChatPageForCreatingGroup
+              ? (appLocalizations?.creatingGroup ?? 'Creating...')
+              : (appLocalizations?.startingChat ?? 'Starting...');
+        } else if (widget.isCreateNewChatPageForCreatingGroup) {
+          if (!hasEnoughUsers) {
+            buttonText = 'Select a friend';
+          } else if (!state.isChannelNameValid) {
+            buttonText = 'Enter group name';
+          } else {
+            buttonText = appLocalizations?.startGroupChat ?? 'Start Group Chat';
+          }
+        } else {
+          buttonText = shouldEnableButton
+              ? (appLocalizations?.startPrivateChat ?? 'Start Chat')
+              : (appLocalizations?.selectUserToChat ?? 'Select a friend');
+        }
 
         return Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),

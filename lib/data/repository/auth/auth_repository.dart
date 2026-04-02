@@ -10,45 +10,38 @@ import 'package:flutter_social_chat/data/extensions/auth/auth_user_extensions.da
 import 'package:fpdart/fpdart.dart';
 
 class AuthRepository implements IAuthRepository {
-  AuthRepository(this._firebaseAuth, this._firestore) {
-    // Disable verification for testing purposes
-    // This will disable reCAPTCHA for phone auth verification
-    // Only use this for development, not in production
-    _firebaseAuth.setSettings(
-      appVerificationDisabledForTesting: true,
-      phoneNumber: '+905555555555',
-      smsCode: '111111',
-    );
-  }
+  AuthRepository(this._firebaseAuth, this._firestore);
 
   final FirebaseAuth _firebaseAuth;
   final FirebaseFirestore _firestore;
 
   @override
   Stream<AuthUserModel> get authStateChanges {
-    return _firebaseAuth.authStateChanges().asyncMap((User? user) async {
-      if (user == null) return AuthUserModel.empty();
-      
-      // Get the base user model from Firebase Auth
+    return _firebaseAuth.authStateChanges().asyncExpand((user) {
+      if (user == null) {
+        return Stream.value(AuthUserModel.empty());
+      }
+
       final baseUserModel = user.toDomain();
       
-      try {
-        // Fetch the user document from Firestore to get isOnboardingCompleted
-        final userDoc = await _firestore.collection('users').doc(user.uid).get();
-        
-        if (userDoc.exists) {
-          final userData = userDoc.data();
+      // Return a stream that listens to the user's Firestore document
+      return _firestore.collection('users').doc(user.uid).snapshots().map((snapshot) {
+        if (snapshot.exists) {
+          final userData = snapshot.data();
           final bool isOnboardingCompleted = userData?['isOnboardingCompleted'] as bool? ?? false;
+          final List<String> friends = (userData?['friends'] as List<dynamic>?)?.map((e) => e as String).toList() ?? const [];
+          final List<String> friendRequests = (userData?['friendRequests'] as List<dynamic>?)?.map((e) => e as String).toList() ?? const [];
           
-          // Return user model with the correct isOnboardingCompleted value from Firestore
-          return baseUserModel.copyWith(isOnboardingCompleted: isOnboardingCompleted);
+          return baseUserModel.copyWith(
+            isOnboardingCompleted: isOnboardingCompleted,
+            friends: friends,
+            friendRequests: friendRequests,
+            userName: userData?['userName'] as String?,
+            photoUrl: userData?['photoUrl'] as String?,
+          );
         }
-      } catch (e) {
-        debugPrint('Error fetching user data from Firestore: $e');
-      }
-      
-      // If Firestore fetch fails, return the base model
-      return baseUserModel;
+        return baseUserModel;
+      });
     });
   }
 
@@ -60,11 +53,17 @@ class AuthRepository implements IAuthRepository {
     try {
       final baseUserModel = user.toDomain();
       final userDoc = await _firestore.collection('users').doc(user.uid).get();
-      
       if (userDoc.exists) {
         final userData = userDoc.data();
         final bool isOnboardingCompleted = userData?['isOnboardingCompleted'] as bool? ?? false;
-        return some(baseUserModel.copyWith(isOnboardingCompleted: isOnboardingCompleted));
+        final List<String> friends = (userData?['friends'] as List<dynamic>?)?.map((e) => e as String).toList() ?? const [];
+        final List<String> friendRequests = (userData?['friendRequests'] as List<dynamic>?)?.map((e) => e as String).toList() ?? const [];
+        
+        return some(baseUserModel.copyWith(
+          isOnboardingCompleted: isOnboardingCompleted,
+          friends: friends,
+          friendRequests: friendRequests,
+        ));
       }
       
       return some(baseUserModel);
@@ -84,92 +83,107 @@ class AuthRepository implements IAuthRepository {
     }
   }
 
+  String _synthesizeEmail(String username) {
+    // Remove extra spaces and make lowercase for consistency
+    final cleanUsername = username.trim().toLowerCase();
+    return '$cleanUsername@fluttersocialchat.com';
+  }
+
   @override
-  Stream<Either<AuthFailureEnum, (String, int?)>> signInWithPhoneNumber({
-    required String phoneNumber,
-    required Duration timeout,
-    required int? resendToken,
-  }) async* {
-    final StreamController<Either<AuthFailureEnum, (String, int?)>> streamController =
-        StreamController<Either<AuthFailureEnum, (String, int?)>>();
-
-    // Add cleanup to prevent memory leaks
-    Future<void> cleanUp() async {
-      if (!streamController.isClosed) {
-        await streamController.close();
-      }
-    }
-
-    // Ensure cleanup when the stream is no longer listened to
-    streamController.onCancel = cleanUp;
-
+  Future<Either<AuthFailureEnum, Unit>> signInWithUsernameAndPassword({
+    required String username,
+    required String password,
+  }) async {
     try {
-      // Configure Firebase Auth for iOS to improve Safari compatibility
-      _firebaseAuth.setLanguageCode('en');
-
-      await _firebaseAuth.verifyPhoneNumber(
-        forceResendingToken: resendToken,
-        timeout: timeout,
-        phoneNumber: phoneNumber,
-        verificationCompleted: (PhoneAuthCredential credential) async {
-          // Android Only - auto verification
-          try {
-            await _firebaseAuth.signInWithCredential(credential);
-          } catch (e) {
-            debugPrint('Auto verification failed: $e');
-            streamController.add(left(AuthFailureEnum.serverError));
-          }
-        },
-        codeSent: (String verificationId, int? resendToken) async {
-          final resendMessage = resendToken != null ? ' (RESEND)' : '';
-          debugPrint('SMS code sent successfully$resendMessage, verification ID: $verificationId');
-          streamController.add(right((verificationId, resendToken)));
-          
-          // Ensure stream completes after delivering results for resend
-          if (resendToken != null) {
-            debugPrint('Completing resend code stream');
-            await Future.delayed(const Duration(milliseconds: 100));
-            await cleanUp();
-          }
-        },
-        codeAutoRetrievalTimeout: (String verificationId) {
-          debugPrint('SMS code auto retrieval timed out');
-          // Only add timeout if stream is still being listened to
-          if (!streamController.isClosed) {
-            streamController.add(left(AuthFailureEnum.smsTimeout));
-          }
-        },
-        verificationFailed: (FirebaseAuthException e) {
-          debugPrint('Phone verification failed: ${e.code} - ${e.message}');
-          late final Either<AuthFailureEnum, (String, int?)> result;
-
-          switch (e.code) {
-            case 'too-many-requests':
-              result = left(AuthFailureEnum.tooManyRequests);
-              break;
-            case 'app-not-authorized':
-              result = left(AuthFailureEnum.deviceNotSupported);
-              break;
-            case 'invalid-phone-number':
-              result = left(AuthFailureEnum.serverError);
-              break;
-            case 'captcha-check-failed':
-              // This error occurs when reCAPTCHA verification fails
-              result = left(AuthFailureEnum.serverError);
-              break;
-            default:
-              result = left(AuthFailureEnum.serverError);
-          }
-
-          streamController.add(result);
-        },
+      final email = _synthesizeEmail(username);
+      
+      final userCredential = await _firebaseAuth.signInWithEmailAndPassword(
+        email: email,
+        password: password,
       );
+      
+      final user = userCredential.user;
+      if (user != null) {
+        final userDoc = _firestore.collection('users').doc(user.uid);
+        await userDoc.update({
+          'lastLogin': FieldValue.serverTimestamp(),
+        });
+      }
+      return right(unit);
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'user-not-found' || e.code == 'wrong-password' || e.code == 'invalid-credential') {
+        return left(AuthFailureEnum.invalidCredentials);
+      } else if (e.code == 'operation-not-allowed') {
+        return left(AuthFailureEnum.operationNotAllowed);
+      }
+      debugPrint('Error signing in: ${e.code}');
+      return left(AuthFailureEnum.serverError);
+    } on FirebaseException catch (e) {
+      if (e.code == 'permission-denied') {
+        return left(AuthFailureEnum.permissionDenied);
+      }
+      debugPrint('Firebase error: ${e.code}');
+      return left(AuthFailureEnum.serverError);
     } catch (e) {
-      debugPrint('Unexpected error in signInWithPhoneNumber: $e');
-      streamController.add(left(AuthFailureEnum.serverError));
+      debugPrint('Unexpected error signing in: $e');
+      return left(AuthFailureEnum.serverError);
     }
+  }
 
-    yield* streamController.stream;
+  @override
+  Future<Either<AuthFailureEnum, Unit>> registerWithUsernameAndPassword({
+    required String name,
+    required String username,
+    required String password,
+  }) async {
+    try {
+      final email = _synthesizeEmail(username);
+      
+      // Username uniqueness is enforced by Firebase Auth via the synthesized email.
+      // No need to query Firestore before authentication.
+      final userCredential = await _firebaseAuth.createUserWithEmailAndPassword(
+        email: email,
+        password: password,
+      );
+      
+      final user = userCredential.user;
+      if (user != null) {
+        // Create user document
+        final userDoc = _firestore.collection('users').doc(user.uid);
+        await userDoc.set({
+          'userName': name,                                      // Display name
+          'username_lower': username.trim().toLowerCase(),       // Unique username (lowercase)
+          'email': email,
+          'isOnboardingCompleted': true, // Auto set onboarding to true if we just need chat
+          'createdAt': FieldValue.serverTimestamp(),
+          'lastLogin': FieldValue.serverTimestamp(),
+          'friends': [],                                         // Initialized
+          'friendRequests': [],                                  // Initialized
+        });
+        
+        await user.updateDisplayName(name); // set the firebase auth profile name
+      }
+      return right(unit);
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'email-already-in-use') {
+        return left(AuthFailureEnum.usernameAlreadyInUse);
+      } else if (e.code == 'weak-password') {
+        return left(AuthFailureEnum.weakPassword);
+      } else if (e.code == 'operation-not-allowed') {
+        return left(AuthFailureEnum.operationNotAllowed);
+      }
+      debugPrint('Error registering: ${e.code}');
+      return left(AuthFailureEnum.serverError);
+    } on FirebaseException catch (e) {
+      if (e.code == 'permission-denied') {
+        return left(AuthFailureEnum.permissionDenied);
+      }
+      debugPrint('Firebase error: ${e.code}');
+      return left(AuthFailureEnum.serverError);
+    } catch (e) {
+      debugPrint('Unexpected error registering: $e');
+      return left(AuthFailureEnum.serverError);
+    }
   }
 
   @override
@@ -251,52 +265,156 @@ class AuthRepository implements IAuthRepository {
   }
 
   @override
-  Future<Either<AuthFailureEnum, Unit>> verifySmsCode({
-    required String smsCode,
-    required String verificationId,
-  }) async {
+  Future<Either<AuthFailureEnum, List<AuthUserModel>>> searchUsersByUsername(String query) async {
     try {
-      final credential = PhoneAuthProvider.credential(
-        verificationId: verificationId,
-        smsCode: smsCode,
-      );
+      final lowercaseQuery = query.trim().toLowerCase();
+      if (lowercaseQuery.isEmpty) return right([]);
 
-      await _firebaseAuth.signInWithCredential(credential);
+      final querySnapshot = await _firestore
+          .collection('users')
+          .where('username_lower', isGreaterThanOrEqualTo: lowercaseQuery)
+          .where('username_lower', isLessThanOrEqualTo: '$lowercaseQuery\uf8ff')
+          .limit(20)
+          .get();
 
-      // Create or update the user document
-      final user = _firebaseAuth.currentUser;
-      if (user != null) {
-        // First check if the user document already exists
-        final userDoc = _firestore.collection('users').doc(user.uid);
-        final docSnapshot = await userDoc.get();
-        
-        if (docSnapshot.exists) {
-          // User exists, only update lastLogin
-          await userDoc.update({
-            'lastLogin': FieldValue.serverTimestamp(),
-          });
-        } else {
-          // New user, create a document with isOnboardingCompleted = false
-          await userDoc.set({
-            'userName': user.displayName ?? 'User',
-            'phoneNumber': user.phoneNumber ?? '',
-            'isOnboardingCompleted': false,
-            'createdAt': FieldValue.serverTimestamp(),
-            'lastLogin': FieldValue.serverTimestamp(),
-          });
-        }
-      }
+      final users = querySnapshot.docs.map((doc) {
+        final data = doc.data();
+        return AuthUserModel(
+          id: doc.id,
+          phoneNumber: data['phoneNumber'] as String? ?? '',
+          isOnboardingCompleted: data['isOnboardingCompleted'] as bool? ?? false,
+          userName: data['userName'] as String?,
+          photoUrl: data['photoUrl'] as String?,
+          friends: (data['friends'] as List<dynamic>?)?.map((e) => e as String).toList() ?? const [],
+          friendRequests: (data['friendRequests'] as List<dynamic>?)?.map((e) => e as String).toList() ?? const [],
+        );
+      }).where((user) => user.id != _firebaseAuth.currentUser?.uid).toList();
 
-      return right(unit);
-    } on FirebaseAuthException catch (e) {
-      if (e.code == 'session-expired') {
-        return left(AuthFailureEnum.sessionExpired);
-      } else if (e.code == 'invalid-verification-code') {
-        return left(AuthFailureEnum.invalidVerificationCode);
-      }
-      return left(AuthFailureEnum.serverError);
+      return right(users);
     } catch (e) {
-      debugPrint('Unexpected error during SMS verification: $e');
+      debugPrint('Error searching users: $e');
+      return left(AuthFailureEnum.serverError);
+    }
+  }
+
+  @override
+  Future<Either<AuthFailureEnum, Unit>> sendFriendRequest(String targetUserId) async {
+    final user = _firebaseAuth.currentUser;
+    if (user == null) return left(AuthFailureEnum.serverError);
+
+    try {
+      final targetUserDoc = _firestore.collection('users').doc(targetUserId);
+      await targetUserDoc.set({
+        'friendRequests': FieldValue.arrayUnion([user.uid])
+      }, SetOptions(merge: true));
+      return right(unit);
+    } catch (e) {
+      debugPrint('Error sending friend request: $e');
+      return left(AuthFailureEnum.serverError);
+    }
+  }
+
+  @override
+  Future<Either<AuthFailureEnum, Unit>> acceptFriendRequest(String requesterId) async {
+    final user = _firebaseAuth.currentUser;
+    if (user == null) return left(AuthFailureEnum.serverError);
+
+    try {
+      final batch = _firestore.batch();
+      
+      final myDoc = _firestore.collection('users').doc(user.uid);
+      final requesterDoc = _firestore.collection('users').doc(requesterId);
+
+      // Add to my friends, remove from my requests
+      batch.update(myDoc, {
+        'friends': FieldValue.arrayUnion([requesterId]),
+        'friendRequests': FieldValue.arrayRemove([requesterId])
+      });
+
+      // Add me to requester's friends
+      batch.update(requesterDoc, {
+        'friends': FieldValue.arrayUnion([user.uid])
+      });
+
+      await batch.commit();
+      return right(unit);
+    } catch (e) {
+      debugPrint('Error accepting friend request: $e');
+      return left(AuthFailureEnum.serverError);
+    }
+  }
+
+  @override
+  Future<Either<AuthFailureEnum, Unit>> declineFriendRequest(String requesterId) async {
+    final user = _firebaseAuth.currentUser;
+    if (user == null) return left(AuthFailureEnum.serverError);
+
+    try {
+      await _firestore.collection('users').doc(user.uid).update({
+        'friendRequests': FieldValue.arrayRemove([requesterId])
+      });
+      return right(unit);
+    } catch (e) {
+      debugPrint('Error declining friend request: $e');
+      return left(AuthFailureEnum.serverError);
+    }
+  }
+
+  @override
+  Future<Either<AuthFailureEnum, Unit>> removeFriend(String friendId) async {
+    final user = _firebaseAuth.currentUser;
+    if (user == null) return left(AuthFailureEnum.serverError);
+
+    try {
+      final batch = _firestore.batch();
+      
+      final myDoc = _firestore.collection('users').doc(user.uid);
+      final friendDoc = _firestore.collection('users').doc(friendId);
+
+      batch.update(myDoc, {
+        'friends': FieldValue.arrayRemove([friendId])
+      });
+
+      batch.update(friendDoc, {
+        'friends': FieldValue.arrayRemove([user.uid])
+      });
+
+      await batch.commit();
+      return right(unit);
+    } catch (e) {
+      debugPrint('Error removing friend: $e');
+      return left(AuthFailureEnum.serverError);
+    }
+  }
+
+  @override
+  Future<Either<AuthFailureEnum, List<AuthUserModel>>> getUsersByIds(List<String> userIds) async {
+    try {
+      if (userIds.isEmpty) return right([]);
+
+      // Firestore whereIn has a limit of 10-30 items usually, 
+      // but for friend requests it should be fine.
+      final querySnapshot = await _firestore
+          .collection('users')
+          .where(FieldPath.documentId, whereIn: userIds)
+          .get();
+
+      final users = querySnapshot.docs.map((doc) {
+        final data = doc.data();
+        return AuthUserModel(
+          id: doc.id,
+          phoneNumber: data['phoneNumber'] as String? ?? '',
+          isOnboardingCompleted: data['isOnboardingCompleted'] as bool? ?? false,
+          userName: data['userName'] as String?,
+          photoUrl: data['photoUrl'] as String?,
+          friends: (data['friends'] as List<dynamic>?)?.map((e) => e as String).toList() ?? const [],
+          friendRequests: (data['friendRequests'] as List<dynamic>?)?.map((e) => e as String).toList() ?? const [],
+        );
+      }).toList();
+
+      return right(users);
+    } catch (e) {
+      debugPrint('Error getting users by IDs: $e');
       return left(AuthFailureEnum.serverError);
     }
   }

@@ -1,7 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_gen/gen_l10n/app_localizations.dart';
+import 'package:flutter_social_chat/l10n/app_localizations.dart';
 import 'package:flutter_social_chat/core/constants/enums/router_enum.dart';
 import 'package:flutter_social_chat/presentation/blocs/auth_session/auth_session_cubit.dart';
 import 'package:flutter_social_chat/presentation/design_system/colors.dart';
@@ -94,6 +94,11 @@ class _ChatViewState extends State<ChatView> {
         ],
       ),
       actions: [
+        if (!isOneToOneChat)
+          IconButton(
+            icon: const Icon(Icons.info_outline_rounded, color: customGreyColor800),
+            onPressed: () => context.push(RouterEnum.channelInfoView.routeName, extra: widget.channel),
+          ),
         IconButton(
           icon: const Icon(Icons.call, color: customGreyColor800),
           onPressed: () {

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_gen/gen_l10n/app_localizations.dart';
+import 'package:flutter_social_chat/l10n/app_localizations.dart';
 import 'package:flutter_social_chat/presentation/design_system/colors.dart';
 import 'package:flutter_social_chat/presentation/design_system/widgets/custom_text.dart';
 
@@ -15,7 +15,7 @@ class DashboardViewMessagesCard extends StatelessWidget {
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: [
-            customIndigoColor.withValues(alpha: 0.08),
+            customOrangeColor.withValues(alpha: 0.08),
             customIndigoColorSecondary.withValues(alpha: 0.05),
           ],
         ),
@@ -25,8 +25,8 @@ class DashboardViewMessagesCard extends StatelessWidget {
         children: [
           Container(
             padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(color: customIndigoColor.withValues(alpha: 0.1), shape: BoxShape.circle),
-            child: const Icon(Icons.forum_rounded, color: customIndigoColor, size: 20),
+            decoration: BoxDecoration(color: customOrangeColor.withValues(alpha: 0.1), shape: BoxShape.circle),
+            child: const Icon(Icons.forum_rounded, color: customOrangeColor, size: 20),
           ),
           const SizedBox(width: 12),
           Expanded(

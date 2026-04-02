@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_gen/gen_l10n/app_localizations.dart';
+import 'package:flutter_social_chat/l10n/app_localizations.dart';
 import 'package:flutter_social_chat/core/constants/enums/router_enum.dart';
 import 'package:flutter_social_chat/presentation/blocs/auth_session/auth_session_cubit.dart';
 import 'package:flutter_social_chat/presentation/blocs/auth_session/auth_session_state.dart';
@@ -103,7 +103,7 @@ class _LandingViewState extends State<LandingView> with SingleTickerProviderStat
     }
 
     // Ensure minimum display time for the splash screen
-    _ensureMinimumSplashDuration(authState);
+    _ensureMinimumSplashDuration();
   }
 
   /// Updates the loading message and phase state
@@ -117,20 +117,21 @@ class _LandingViewState extends State<LandingView> with SingleTickerProviderStat
   }
 
   /// Ensures the splash screen is shown for a minimum duration
-  void _ensureMinimumSplashDuration(AuthSessionState authState) {
+  void _ensureMinimumSplashDuration() {
     Future.delayed(_minimumSplashDuration, () {
       if (!mounted) return;
 
       setState(() {
         _isReadyToNavigate = true;
-        _loadingMessage = AppLocalizations.of(context)!.loadingChats;
+        _loadingMessage = AppLocalizations.of(context)?.loadingChats ?? 'Loading chats...';
         _loadingPhase = 3;
       });
 
-      // If auth state is already ready, navigate now
-      if (_isAuthStateReady && !_hasCheckedInitialRoute) {
-        _prepareForNavigation();
-        _navigateToAppropriateRoute(authState.isLoggedIn, authState.authUser.isOnboardingCompleted);
+      // After minimum duration, check if auth state is ready to navigate
+      final authState = context.read<AuthSessionCubit>().state;
+      if (authState.isUserCheckedFromAuthService) {
+        _isAuthStateReady = true;
+        _checkAndNavigate(authState);
       }
     });
   }

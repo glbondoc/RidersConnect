@@ -4,7 +4,8 @@ import 'package:flutter_social_chat/data/repository/auth/auth_repository.dart';
 import 'package:flutter_social_chat/data/repository/chat/chat_repository.dart';
 import 'package:flutter_social_chat/data/repository/connectivity/connectivity_repository.dart';
 import 'package:flutter_social_chat/presentation/blocs/profile_management/profile_manager_cubit.dart';
-import 'package:flutter_social_chat/presentation/blocs/phone_number_sign_in/phone_number_sign_in_cubit.dart';
+import 'package:flutter_social_chat/presentation/blocs/login/login_cubit.dart';
+import 'package:flutter_social_chat/presentation/blocs/register/register_cubit.dart';
 import 'package:flutter_social_chat/presentation/blocs/auth_session/auth_session_cubit.dart';
 import 'package:flutter_social_chat/presentation/blocs/chat_management/chat_management_cubit.dart';
 import 'package:flutter_social_chat/presentation/blocs/chat_session/chat_session_cubit.dart';
@@ -29,6 +30,8 @@ void injectionSetup() {
     StreamChatClient(
       EnvConfig.instance.streamChatApiKey,
       logLevel: Level.INFO,
+      connectTimeout: const Duration(seconds: 30),
+      receiveTimeout: const Duration(seconds: 30),
     ),
   );
 
@@ -63,7 +66,8 @@ void injectionSetup() {
       chatRepository: getIt<IChatRepository>(),
     ),
   );
-  getIt.registerFactory<PhoneNumberSignInCubit>(() => PhoneNumberSignInCubit(getIt<IAuthRepository>()));
+  getIt.registerFactory<LoginCubit>(() => LoginCubit(getIt<IAuthRepository>()));
+  getIt.registerFactory<RegisterCubit>(() => RegisterCubit(getIt<IAuthRepository>()));
 
   // Chat Cubits
   getIt.registerFactory<ChatManagementCubit>(

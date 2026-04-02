@@ -1,0 +1,6 @@
+{
+  "@@locale": "en",
+  "appName": "Flutter Social Chat",
+  "signIn": "Sign in",
+  "loadingChats": "Loading chats..."
+}

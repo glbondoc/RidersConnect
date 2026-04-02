@@ -59,6 +59,9 @@ class AuthSessionCubit extends HydratedCubit<AuthSessionState> {
     emit(state.copyWith(isInProgress: true));
 
     try {
+      // Disconnect from chat service
+      await _chatRepository.disconnectUser();
+
       // Sign out from auth service
       await _authRepository.signOut();
 
@@ -247,6 +250,49 @@ class AuthSessionCubit extends HydratedCubit<AuthSessionState> {
   /// Determines if an error is due to a connection already in progress
   bool _isAlreadyConnectingError(Object failure) {
     return failure.toString().contains('User already getting connected');
+  }
+
+  //
+  // Friend Request Methods
+  //
+
+  /// Sends a friend request to another user
+  Future<void> sendFriendRequest(String targetUserId) async {
+    final result = await _authRepository.sendFriendRequest(targetUserId);
+    result.fold(
+      (failure) => emit(state.copyWith(hasError: true)),
+      (_) => null, // Auth state changes will trigger an update if needed (though target user changes)
+    );
+  }
+
+  /// Accepts a friend request
+  Future<void> acceptFriendRequest(String requesterId) async {
+    emit(state.copyWith(isInProgress: true));
+    final result = await _authRepository.acceptFriendRequest(requesterId);
+    result.fold(
+      (failure) => emit(state.copyWith(isInProgress: false, hasError: true)),
+      (_) => emit(state.copyWith(isInProgress: false)),
+    );
+  }
+
+  /// Declines a friend request
+  Future<void> declineFriendRequest(String requesterId) async {
+    emit(state.copyWith(isInProgress: true));
+    final result = await _authRepository.declineFriendRequest(requesterId);
+    result.fold(
+      (failure) => emit(state.copyWith(isInProgress: false, hasError: true)),
+      (_) => emit(state.copyWith(isInProgress: false)),
+    );
+  }
+
+  /// Removes a friend
+  Future<void> removeFriend(String friendId) async {
+    emit(state.copyWith(isInProgress: true));
+    final result = await _authRepository.removeFriend(friendId);
+    result.fold(
+      (failure) => emit(state.copyWith(isInProgress: false, hasError: true)),
+      (_) => emit(state.copyWith(isInProgress: false)),
+    );
   }
 
   //

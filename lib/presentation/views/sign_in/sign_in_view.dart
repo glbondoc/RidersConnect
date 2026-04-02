@@ -1,14 +1,14 @@
 import 'package:bot_toast/bot_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_gen/gen_l10n/app_localizations.dart';
+import 'package:flutter_social_chat/l10n/app_localizations.dart';
 import 'package:flutter_social_chat/core/constants/enums/auth_failure_enum.dart';
 import 'package:flutter_social_chat/core/constants/enums/router_enum.dart';
 import 'package:flutter_social_chat/core/di/dependency_injector.dart';
-import 'package:flutter_social_chat/core/init/router/navigation_state_codec.dart';
 import 'package:flutter_social_chat/presentation/blocs/auth_session/auth_session_cubit.dart';
-import 'package:flutter_social_chat/presentation/blocs/phone_number_sign_in/phone_number_sign_in_cubit.dart';
-import 'package:flutter_social_chat/presentation/blocs/phone_number_sign_in/phone_number_sign_in_state.dart';
+import 'package:flutter_social_chat/presentation/blocs/auth_session/auth_session_state.dart';
+import 'package:flutter_social_chat/presentation/blocs/login/login_cubit.dart';
+import 'package:flutter_social_chat/presentation/blocs/login/login_state.dart';
 import 'package:flutter_social_chat/presentation/design_system/colors.dart';
 import 'package:flutter_social_chat/presentation/design_system/widgets/custom_app_bar.dart';
 import 'package:flutter_social_chat/presentation/design_system/widgets/custom_loading_indicator.dart';
@@ -17,8 +17,7 @@ import 'package:flutter_social_chat/presentation/views/sign_in/widgets/sign_in_v
 import 'package:go_router/go_router.dart';
 import 'package:stream_chat_flutter/stream_chat_flutter.dart';
 
-/// A view that handles phone number sign-in functionality,
-/// including initialization, error handling, and navigation to SMS verification.
+/// A view that handles username and password sign-in functionality
 class SignInView extends StatefulWidget {
   const SignInView({super.key});
 
@@ -40,18 +39,14 @@ class _SignInViewState extends State<SignInView> {
     _initializeSignInState();
   }
 
-  /// Initializes the sign-in state when the view is loaded
   void _initializeSignInState() {
     Future.microtask(() {
       if (!mounted) return;
 
-      // Reset phone number sign-in state
-      context.read<PhoneNumberSignInCubit>().reset();
+      context.read<LoginCubit>().reset();
 
-      // Extra safety: Ensure we're fully signed out by checking auth session
       final authSessionCubit = context.read<AuthSessionCubit>();
       if (authSessionCubit.state.isInProgress) {
-        // If sign out is in progress, wait for it to complete before proceeding
         _safelyShowLoadingIndicator();
       }
     });
@@ -89,40 +84,51 @@ class _SignInViewState extends State<SignInView> {
 
   @override
   Widget build(BuildContext context) {
-    final String appBarTitle = AppLocalizations.of(context)?.signIn ?? '';
+    final String appBarTitle = AppLocalizations.of(context)?.signIn ?? 'Sign In';
 
-    return BlocConsumer<PhoneNumberSignInCubit, PhoneNumberSignInState>(
+    return BlocListener<AuthSessionCubit, AuthSessionState>(
       listenWhen: (previous, current) =>
-          (previous.failureMessageOption != current.failureMessageOption && current.failureMessageOption.isSome()) ||
-          (previous.verificationIdOption != current.verificationIdOption && current.verificationIdOption.isSome()) ||
-          previous.isInProgress != current.isInProgress,
-      listener: _handleStateChanges,
-      builder: (context, state) {
-        return PopScopeScaffold(
-          resizeToAvoidBottomInset: false,
-          body: const SignInViewBody(),
-          appBar: CustomAppBar(backgroundColor: customIndigoColor, title: appBarTitle, titleColor: white),
-        );
-      },
+          previous.isInProgress != current.isInProgress ||
+          previous.isLoggedIn != current.isLoggedIn,
+      listener: _handleAuthSessionChanges,
+      child: BlocConsumer<LoginCubit, LoginState>(
+        listenWhen: (previous, current) =>
+            previous.authFailureOrSuccessOption != current.authFailureOrSuccessOption ||
+            previous.isInProgress != current.isInProgress,
+        listener: _handleStateChanges,
+        builder: (context, state) {
+          return PopScopeScaffold(
+            resizeToAvoidBottomInset: false,
+            body: const SignInViewBody(),
+            appBar: CustomAppBar(backgroundColor: customOrangeColor, title: appBarTitle, titleColor: white),
+          );
+        },
+      ),
     );
   }
 
-  /// Handles state changes in the PhoneNumberSignInCubit
-  void _handleStateChanges(BuildContext context, PhoneNumberSignInState state) {
+  void _handleAuthSessionChanges(BuildContext context, AuthSessionState state) {
     if (!mounted) return;
 
-    // Handle loading state
-    _handleLoadingState(state);
-
-    // Handle error state
-    _handleErrorState(state);
-
-    // Handle verification ID state
-    _handleVerificationIdState(state);
+    // When auth session is done connecting and user is logged in, navigate
+    if (!state.isInProgress && state.isLoggedIn) {
+      _safelyHideLoadingIndicator();
+      if (state.authUser.isOnboardingCompleted) {
+        context.go(RouterEnum.dashboardView.routeName);
+      } else {
+        context.go(RouterEnum.onboardingView.routeName);
+      }
+    }
   }
 
-  /// Manages loading indicator based on state progress
-  void _handleLoadingState(PhoneNumberSignInState state) {
+  void _handleStateChanges(BuildContext context, LoginState state) {
+    if (!mounted) return;
+
+    _handleLoadingState(state);
+    _handleResultState(state);
+  }
+
+  void _handleLoadingState(LoginState state) {
     if (state.isInProgress) {
       _safelyShowLoadingIndicator();
     } else {
@@ -130,63 +136,41 @@ class _SignInViewState extends State<SignInView> {
     }
   }
 
-  /// Handles error states and displays appropriate messages
-  void _handleErrorState(PhoneNumberSignInState state) {
-    state.failureMessageOption.fold(
+  void _handleResultState(LoginState state) {
+    state.authFailureOrSuccessOption.fold(
       () {},
-      (authFailure) {
-        // Ensure loading indicator is hidden when there's an error
-        _safelyHideLoadingIndicator();
-
-        _showErrorToast(authFailure);
-        // Reset only error state without clearing phone number
-        if (mounted) {
-          context.read<PhoneNumberSignInCubit>().resetErrorOnly();
-        }
-      },
+      (either) => either.fold(
+        (failure) {
+          _safelyHideLoadingIndicator();
+          _showErrorToast(failure);
+        },
+        (_) {
+          _safelyHideLoadingIndicator();
+        },
+      ),
     );
   }
 
-  /// Handles verification ID and navigation to SMS verification
-  void _handleVerificationIdState(PhoneNumberSignInState state) {
-    state.verificationIdOption.fold(
-      () {},
-      (verificationId) {
-        if (!mounted) return;
-
-        final isValidVerificationId = verificationId.isNotEmpty;
-        final canNavigate = isValidVerificationId && !state.hasNavigatedToVerification;
-
-        if (canNavigate) {
-          _navigateToSmsVerification(state);
-        }
-      },
-    );
-  }
-
-  /// Safely shows the loading indicator
   void _safelyShowLoadingIndicator() {
     if (!mounted) return;
 
     try {
       CustomLoadingIndicator.of(context).show();
     } catch (e) {
-      // Ignore loading indicator errors
+      // Ignore errors
     }
   }
 
-  /// Safely hides the loading indicator
   void _safelyHideLoadingIndicator() {
     if (!mounted) return;
 
     try {
       CustomLoadingIndicator.of(context).hide();
     } catch (e) {
-      // Ignore loading indicator errors
+      // Ignore errors
     }
   }
 
-  /// Shows an error toast with the appropriate message
   void _showErrorToast(AuthFailureEnum authFailure) {
     if (!mounted) return;
 
@@ -194,7 +178,6 @@ class _SignInViewState extends State<SignInView> {
     BotToast.showText(text: errorMessage);
   }
 
-  /// Gets the localized error message for a specific auth failure
   String _getErrorMessageForFailure(AuthFailureEnum authFailure) {
     if (!mounted) return '';
 
@@ -207,36 +190,11 @@ class _SignInViewState extends State<SignInView> {
       AuthFailureEnum.smsTimeout => localizations?.smsTimeout ?? '',
       AuthFailureEnum.sessionExpired => localizations?.sessionExpired ?? '',
       AuthFailureEnum.invalidVerificationCode => localizations?.invalidVerificationCode ?? '',
+      AuthFailureEnum.invalidCredentials => 'Invalid username or password',
+      AuthFailureEnum.usernameAlreadyInUse => 'Username already exists',
+      AuthFailureEnum.weakPassword => 'Password is too weak',
+      AuthFailureEnum.operationNotAllowed => 'Email/Password sign-in not enabled in Firebase Console',
+      AuthFailureEnum.permissionDenied => 'Database permission denied (Check Firestore rules)',
     };
-  }
-
-  /// Safely navigates to the SMS verification view
-  void _navigateToSmsVerification(PhoneNumberSignInState state) {
-    if (!mounted) return;
-    
-    // Hide loading indicator before navigation
-    _safelyHideLoadingIndicator();
-    
-    // Update navigation flag to prevent duplicate navigation
-    if (mounted) {
-      context.read<PhoneNumberSignInCubit>().updateNavigationFlag(hasNavigated: true);
-      
-      // Get the updated state from the BLoC after setting the navigation flag
-      final currentState = context.read<PhoneNumberSignInCubit>().state;
-      final encodedState = NavigationStateCodec.encodeMap(currentState.toJson());
-      
-      // Navigate to SMS verification using a safer approach with error handling
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        
-        try {
-          context.push(RouterEnum.smsVerificationView.routeName, extra: encodedState);
-        } catch (e) {
-          debugPrint('Navigation error: $e');
-          // Handle navigation error if needed, but don't attempt again
-          // as it might cause the same error in a loop
-        }
-      });
-    }
   }
 }

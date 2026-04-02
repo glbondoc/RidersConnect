@@ -20,16 +20,24 @@ class AuthUserModel extends Equatable {
   /// URL to the user's profile photo (null if not set)
   final String? photoUrl;
 
+  /// List of friend user IDs (Uids)
+  final List<String> friends;
+
+  /// List of incoming friend request user IDs
+  final List<String> friendRequests;
+
   const AuthUserModel({
     required this.id,
     required this.phoneNumber,
     required this.isOnboardingCompleted,
     this.userName,
     this.photoUrl,
+    this.friends = const [],
+    this.friendRequests = const [],
   });
 
   @override
-  List<Object?> get props => [id, phoneNumber, isOnboardingCompleted, userName, photoUrl];
+  List<Object?> get props => [id, phoneNumber, isOnboardingCompleted, userName, photoUrl, friends, friendRequests];
 
   /// Creates an empty user model representing an unauthenticated state
   factory AuthUserModel.empty() => const AuthUserModel(
@@ -38,6 +46,7 @@ class AuthUserModel extends Equatable {
         isOnboardingCompleted: false,
         userName: '',
         photoUrl: '',
+        friendRequests: const [],
       );
       
   /// Checks if this is a valid authenticated user
@@ -53,6 +62,8 @@ class AuthUserModel extends Equatable {
     bool? isOnboardingCompleted,
     String? userName,
     String? photoUrl,
+    List<String>? friends,
+    List<String>? friendRequests,
   }) {
     return AuthUserModel(
       id: id ?? this.id,
@@ -60,6 +71,8 @@ class AuthUserModel extends Equatable {
       isOnboardingCompleted: isOnboardingCompleted ?? this.isOnboardingCompleted,
       userName: userName ?? this.userName,
       photoUrl: photoUrl ?? this.photoUrl,
+      friends: friends ?? this.friends,
+      friendRequests: friendRequests ?? this.friendRequests,
     );
   }
 
@@ -70,6 +83,8 @@ class AuthUserModel extends Equatable {
         'isOnboardingCompleted': isOnboardingCompleted,
         'userName': userName,
         'photoUrl': photoUrl,
+        'friends': friends,
+        'friendRequests': friendRequests,
       };
 
   /// Creates a model from JSON data
@@ -79,5 +94,7 @@ class AuthUserModel extends Equatable {
         isOnboardingCompleted: json['isOnboardingCompleted'] as bool? ?? false,
         userName: json['userName'] as String?,
         photoUrl: json['photoUrl'] as String?,
+        friends: (json['friends'] as List<dynamic>?)?.map((e) => e as String).toList() ?? const [],
+        friendRequests: (json['friendRequests'] as List<dynamic>?)?.map((e) => e as String).toList() ?? const [],
       );
 }

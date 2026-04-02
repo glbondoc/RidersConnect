@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_gen/gen_l10n/app_localizations.dart';
-import 'package:flutter_social_chat/presentation/blocs/phone_number_sign_in/phone_number_sign_in_cubit.dart';
-import 'package:flutter_social_chat/presentation/blocs/phone_number_sign_in/phone_number_sign_in_state.dart';
+import 'package:flutter_social_chat/l10n/app_localizations.dart';
+import 'package:flutter_social_chat/presentation/blocs/login/login_cubit.dart';
+import 'package:flutter_social_chat/presentation/blocs/login/login_state.dart';
 import 'package:flutter_social_chat/presentation/design_system/colors.dart';
 import 'package:flutter_social_chat/presentation/design_system/widgets/animated_gradient_button.dart';
 import 'package:flutter_social_chat/presentation/design_system/widgets/custom_text.dart';
-import 'package:flutter_social_chat/presentation/views/sign_in/widgets/sign_in_view_input_field.dart';
+import 'package:flutter_social_chat/core/constants/enums/router_enum.dart';
+import 'package:go_router/go_router.dart';
 
-/// Card component that contains the phone number input form
+/// Card component that contains the username and password input form
 class SignInViewInputCard extends StatelessWidget {
   const SignInViewInputCard({super.key});
 
@@ -17,51 +18,98 @@ class SignInViewInputCard extends StatelessWidget {
     final Size size = MediaQuery.sizeOf(context);
     final localizations = AppLocalizations.of(context);
 
-    final String signInWithPhoneNumber = localizations?.signInWithPhoneNumber ?? '';
-    final String smsInformationMessage = localizations?.smsInformationMessage ?? '';
-    final String continueText = localizations?.continueText ?? '';
+    final String signIn = localizations?.signIn ?? 'Sign In';
+    final String continueText = localizations?.continueText ?? 'Continue';
 
-    return BlocBuilder<PhoneNumberSignInCubit, PhoneNumberSignInState>(
-      buildWhen: (previous, current) => previous.isPhoneNumberInputValidated != current.isPhoneNumberInputValidated,
+    return BlocBuilder<LoginCubit, LoginState>(
+      buildWhen: (previous, current) =>
+          previous.username != current.username || previous.password != current.password,
       builder: (context, state) {
-        final bool isPhoneNumberInputValidated = state.isPhoneNumberInputValidated;
+        final bool isInputValidated = state.username.isNotEmpty && state.password.isNotEmpty;
 
         return Container(
           width: size.width,
           padding: EdgeInsets.only(top: size.height / 3, right: 24, left: 24, bottom: 24),
           child: Card(
             color: white,
-            elevation: 4,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(top: 28, left: 28),
-                  child: CustomText(
-                    text: signInWithPhoneNumber,
+            elevation: 8,
+            shadowColor: customOrangeColor.withValues(alpha: 0.2),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  CustomText(
+                    text: signIn,
                     fontSize: 24,
                     fontWeight: FontWeight.w700,
-                    color: black,
+                    color: customOrangeColor,
                   ),
-                ),
-                SignInViewInputField(state: state),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 12),
-                  child: CustomText(
-                    text: smsInformationMessage,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w400,
-                    color: secondaryTextColor,
+                  const SizedBox(height: 16),
+                  TextField(
+                    decoration: InputDecoration(
+                      hintText: 'Username',
+                      prefixIcon: const Icon(Icons.person_outline, color: customOrangeColor),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(color: customGreyColor300),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(color: customOrangeColor, width: 2),
+                      ),
+                    ),
+                    onChanged: (val) => context.read<LoginCubit>().usernameChanged(val),
                   ),
-                ),
-                AnimatedGradientButton(
-                  text: continueText,
-                  isEnabled: isPhoneNumberInputValidated,
-                  onPressed: () => _handleSubmit(context, isPhoneNumberInputValidated),
-                ),
-              ],
+                  const SizedBox(height: 16),
+                  TextField(
+                    obscureText: true,
+                    decoration: InputDecoration(
+                      hintText: 'Password',
+                      prefixIcon: const Icon(Icons.lock_outline, color: customOrangeColor),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(color: customGreyColor300),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(color: customOrangeColor, width: 2),
+                      ),
+                    ),
+                    onChanged: (val) => context.read<LoginCubit>().passwordChanged(val),
+                  ),
+                  const SizedBox(height: 24),
+                  AnimatedGradientButton(
+                    text: continueText,
+                    isEnabled: isInputValidated,
+                    onPressed: () => _handleSubmit(context, isInputValidated),
+                  ),
+                  const SizedBox(height: 16),
+                  Center(
+                    child: TextButton(
+                      onPressed: () {
+                        context.go(RouterEnum.signUpView.routeName);
+                      },
+                      child: RichText(
+                        text: const TextSpan(
+                          text: "Don't have an account? ",
+                          style: TextStyle(color: customGreyColor600),
+                          children: [
+                            TextSpan(
+                              text: "Sign Up",
+                              style: TextStyle(color: customOrangeColor, fontWeight: FontWeight.bold),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         );
@@ -69,9 +117,9 @@ class SignInViewInputCard extends StatelessWidget {
     );
   }
 
-  void _handleSubmit(BuildContext context, bool isPhoneNumberInputValidated) {
-    if (isPhoneNumberInputValidated) {
-      context.read<PhoneNumberSignInCubit>().signInWithPhoneNumber();
+  void _handleSubmit(BuildContext context, bool isInputValidated) {
+    if (isInputValidated) {
+      context.read<LoginCubit>().loginWithCredentials();
     }
   }
 }

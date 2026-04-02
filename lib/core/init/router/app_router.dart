@@ -4,19 +4,21 @@ import 'package:flutter/material.dart';
 import 'package:flutter_social_chat/core/constants/enums/router_enum.dart';
 import 'package:flutter_social_chat/core/init/router/navigation_state_codec.dart';
 import 'package:flutter_social_chat/core/init/router/custom_page_builder_widget.dart';
-import 'package:flutter_social_chat/presentation/blocs/phone_number_sign_in/phone_number_sign_in_state.dart';
 import 'package:flutter_social_chat/presentation/views/bottom_tab/bottom_tab_view.dart';
 import 'package:flutter_social_chat/presentation/views/dashboard/dashboard_view.dart';
 import 'package:flutter_social_chat/presentation/views/chat/chat_view.dart';
 import 'package:flutter_social_chat/presentation/views/create_chat/create_chat_view.dart';
 import 'package:flutter_social_chat/presentation/views/landing/landing_view.dart';
+import 'package:flutter_social_chat/presentation/views/chat/channel_info_view.dart';
+import 'package:flutter_social_chat/presentation/views/friend_requests/friend_requests_view.dart';
 import 'package:flutter_social_chat/presentation/views/onboarding/onboarding_view.dart';
 import 'package:flutter_social_chat/presentation/views/profile/profile_view.dart';
 import 'package:flutter_social_chat/presentation/views/sign_in/sign_in_view.dart';
-import 'package:flutter_social_chat/presentation/views/sms_verification/sms_verification_view.dart';
+import 'package:flutter_social_chat/presentation/views/sign_up/sign_up_view.dart';
+import 'package:flutter_social_chat/presentation/views/tarlac_spots/tarlac_spots_view.dart';
+import 'package:flutter_social_chat/presentation/views/user_search/user_search_view.dart';
 import 'package:go_router/go_router.dart';
 import 'package:stream_chat_flutter/stream_chat_flutter.dart';
-import 'package:fpdart/fpdart.dart';
 
 /// Manages application routing configuration and navigation
 class AppRouter {
@@ -34,22 +36,25 @@ class AppRouter {
     navigatorKey: _rootNavigatorKey,
     debugLogDiagnostics: kDebugMode,
     observers: [botToastNavigatorObserver],
-    initialLocation: RouterEnum.initialLocation.routeName,
+    initialLocation: RouterEnum.initialLocation,
     extraCodec: NavigationStateCodec(),
     routes: [
       _initialRoute,
       _bottomTabShellRoute,
       _chatRoute,
       _signInRoute,
-      _smsVerificationRoute,
+      _signUpRoute,
       _createNewChatRoute,
       _onboardingRoute,
+      _userSearchRoute,
+      _channelInfoRoute,
+      _friendRequestsRoute,
     ],
   );
 
   // Route definitions
   GoRoute get _initialRoute => GoRoute(
-        path: RouterEnum.initialLocation.routeName,
+        path: RouterEnum.initialLocation,
         pageBuilder: (context, state) => customPageBuilderWidget(
           context,
           state,
@@ -85,6 +90,14 @@ class AppRouter {
               const ProfileView(),
             ),
           ),
+          GoRoute(
+            path: RouterEnum.tarlacSpotsView.routeName,
+            pageBuilder: (context, state) => customPageBuilderWidget(
+              context,
+              state,
+              const TarlacSpotsView(),
+            ),
+          ),
         ],
       );
 
@@ -113,27 +126,13 @@ class AppRouter {
         ),
       );
 
-  GoRoute get _smsVerificationRoute => GoRoute(
-        path: RouterEnum.smsVerificationView.routeName,
-        builder: (context, state) {
-          final String? encodedExtras = state.extra as String?;
-          final extras = encodedExtras != null ? NavigationStateCodec.decodeString(encodedExtras) : {};
-
-          final phoneNumberSignInState = PhoneNumberSignInState(
-            phoneNumber: extras['phoneNumber'] ?? '',
-            smsCode: extras['smsCode'] ?? '',
-            verificationIdOption: Option.of(extras['verificationId'] as String? ?? ''),
-            isInProgress: extras['isInProgress'] ?? false,
-            isPhoneNumberInputValidated: extras['isPhoneNumberInputValidated'] ?? false,
-            phoneNumberAndResendTokenPair: (
-              extras['phoneNumberPair'] ?? '',
-              extras['resendToken'] as int?,
-            ),
-            hasNavigatedToVerification: extras['hasNavigatedToVerification'] ?? false,
-          );
-
-          return SmsVerificationView(state: phoneNumberSignInState);
-        },
+  GoRoute get _signUpRoute => GoRoute(
+        path: RouterEnum.signUpView.routeName,
+        pageBuilder: (context, state) => customPageBuilderWidget(
+          context,
+          state,
+          const SignUpView(),
+        ),
       );
 
   GoRoute get _createNewChatRoute => GoRoute(
@@ -162,6 +161,35 @@ class AppRouter {
           context,
           state,
           const OnboardingView(),
+        ),
+      );
+
+  GoRoute get _userSearchRoute => GoRoute(
+        path: RouterEnum.userSearchView.routeName,
+        pageBuilder: (context, state) => customPageBuilderWidget(
+          context,
+          state,
+          const UserSearchView(),
+        ),
+      );
+
+  GoRoute get _channelInfoRoute => GoRoute(
+        path: RouterEnum.channelInfoView.routeName,
+        builder: (context, state) {
+          final channel = state.extra as Channel?;
+          if (channel == null) {
+            throw Exception('Missing required channel parameter for ChannelInfoView');
+          }
+          return ChannelInfoView(channel: channel);
+        },
+      );
+
+  GoRoute get _friendRequestsRoute => GoRoute(
+        path: RouterEnum.friendRequestsView.routeName,
+        pageBuilder: (context, state) => customPageBuilderWidget(
+          context,
+          state,
+          const FriendRequestsView(),
         ),
       );
 

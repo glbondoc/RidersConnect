@@ -9,15 +9,15 @@ abstract class IAuthRepository {
 
   Future<void> signOut();
 
-  Stream<Either<AuthFailureEnum, (String, int?)>> signInWithPhoneNumber({
-    required String phoneNumber,
-    required Duration timeout,
-    required int? resendToken,
+  Future<Either<AuthFailureEnum, Unit>> signInWithUsernameAndPassword({
+    required String username,
+    required String password,
   });
 
-  Future<Either<AuthFailureEnum, Unit>> verifySmsCode({
-    required String smsCode,
-    required String verificationId,
+  Future<Either<AuthFailureEnum, Unit>> registerWithUsernameAndPassword({
+    required String name,
+    required String username,
+    required String password,
   });
 
   Future<void> updateDisplayName({required String displayName});
@@ -29,4 +29,12 @@ abstract class IAuthRepository {
     String? photoURL,
     bool? isOnboardingCompleted,
   });
+
+  Future<Either<AuthFailureEnum, List<AuthUserModel>>> searchUsersByUsername(String query);
+
+  Future<Either<AuthFailureEnum, Unit>> sendFriendRequest(String targetUserId);
+  Future<Either<AuthFailureEnum, Unit>> acceptFriendRequest(String requesterId);
+  Future<Either<AuthFailureEnum, Unit>> declineFriendRequest(String requesterId);
+  Future<Either<AuthFailureEnum, Unit>> removeFriend(String friendId);
+  Future<Either<AuthFailureEnum, List<AuthUserModel>>> getUsersByIds(List<String> userIds);
 }

@@ -6,11 +6,11 @@ const Color black = Colors.black;
 const Color transparent = Colors.transparent;
 const Color errorColor = Colors.red;
 const Color successColor = Colors.green;
-const Color customOrangeColor = Colors.orange;
-
 /// Primary brand colors
 const Color customIndigoColor = Color.fromRGBO(65, 71, 220, 1);
 const Color customIndigoColorSecondary = Color.fromRGBO(112, 87, 210, 1);
+const Color customOrangeColor = Color.fromRGBO(255, 114, 52, 1);
+const Color customOrangeColorSecondary = Color.fromRGBO(255, 150, 78, 1);
 
 /// Background colors
 const Color backgroundGrey = Color.fromRGBO(245, 247, 250, 1);
@@ -29,13 +29,14 @@ const Color customGreyColor500 = Color.fromRGBO(158, 158, 158, 1);
 const Color customGreyColor400 = Color.fromRGBO(189, 189, 189, 1);
 const Color customGreyColor300 = Color.fromRGBO(224, 224, 224, 1);
 const Color customGreyColor200 = Color.fromRGBO(238, 238, 238, 1);
+const Color customGreyColor100 = Color.fromRGBO(245, 245, 245, 1);
 
 /// Text colors
 const Color secondaryTextColor = Color.fromRGBO(100, 100, 100, 1);
 const Color disabledTextColor = customGreyColor500;
 
 /// Button gradient colors
-const Color buttonGradientActiveStart = customIndigoColor;
-const Color buttonGradientActiveEnd = customIndigoColorSecondary;
+const Color buttonGradientActiveStart = customOrangeColor;
+const Color buttonGradientActiveEnd = customOrangeColorSecondary;
 const Color buttonGradientInactiveStart = customGreyColor400;
 const Color buttonGradientInactiveEnd = customGreyColor600;

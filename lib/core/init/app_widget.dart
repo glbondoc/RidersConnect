@@ -1,7 +1,7 @@
 import 'package:bot_toast/bot_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_gen/gen_l10n/app_localizations.dart';
+import 'package:flutter_social_chat/l10n/app_localizations.dart';
 import 'package:flutter_social_chat/presentation/blocs/profile_management/profile_manager_cubit.dart';
 import 'package:flutter_social_chat/presentation/blocs/chat_management/chat_management_cubit.dart';
 import 'package:flutter_social_chat/presentation/blocs/chat_session/chat_session_cubit.dart';
@@ -10,7 +10,8 @@ import 'package:flutter_social_chat/presentation/blocs/connectivity/connectivity
 import 'package:flutter_social_chat/presentation/design_system/theme.dart';
 import 'package:flutter_social_chat/core/di/dependency_injector.dart';
 import 'package:flutter_social_chat/core/init/router/app_router.dart';
-import 'package:flutter_social_chat/presentation/blocs/phone_number_sign_in/phone_number_sign_in_cubit.dart';
+import 'package:flutter_social_chat/presentation/blocs/login/login_cubit.dart';
+import 'package:flutter_social_chat/presentation/blocs/register/register_cubit.dart';
 import 'package:flutter_social_chat/presentation/blocs/auth_session/auth_session_cubit.dart';
 import 'package:stream_chat_flutter/stream_chat_flutter.dart';
 
@@ -41,7 +42,10 @@ class AppWidget extends StatelessWidget {
           create: (context) => getIt<ChatSessionCubit>(),
         ),
         BlocProvider(
-          create: (context) => getIt<PhoneNumberSignInCubit>(),
+          create: (context) => getIt<LoginCubit>(),
+        ),
+        BlocProvider(
+          create: (context) => getIt<RegisterCubit>(),
         ),
         BlocProvider(
           create: (context) => getIt<ChatManagementCubit>()..reset(),

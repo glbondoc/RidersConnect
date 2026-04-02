@@ -71,6 +71,7 @@ class ChatManagementCubit extends Cubit<ChatManagementState> {
         listOfSelectedUserIDs: {},
         channelName: '',
         currentUserChannels: [],
+        activatedChannel: null,
       ),
     );
   }
@@ -120,9 +121,15 @@ class ChatManagementCubit extends Cubit<ChatManagementState> {
       listOfMemberIDs.add(currentUserId);
     }
 
-    // Validate according to chat type
+    // Validate according to chat type: Total members must be >= 2 (me + at least 1 friend)
     final bool hasEnoughMembers = listOfMemberIDs.length >= 2;
-    final bool isValidName = isCreateNewChatPageForCreatingGroup ? state.isChannelNameValid : true;
+    // For groups, we now allow empty names by auto-generating one
+    bool isValidName = true;
+    if (isCreateNewChatPageForCreatingGroup) {
+      if (channelName.isEmpty) {
+        channelName = 'Group Chat'; // Fallback name
+      }
+    }
 
     if (!hasEnoughMembers || !isValidName) {
       emit(state.copyWith(error: ChatFailureEnum.channelCreateFailure));
@@ -136,7 +143,6 @@ class ChatManagementCubit extends Cubit<ChatManagementState> {
       // Handle different channel creation scenarios
       if (isCreateNewChatPageForCreatingGroup) {
         // Group chat case: use provided name and default group image
-        channelName = state.channelName;
         channelImageUrl = randomGroupProfilePhoto;
       } else {
         // One-to-one chat case: use selected user's name and profile image
@@ -176,10 +182,11 @@ class ChatManagementCubit extends Cubit<ChatManagementState> {
       // Handle result
       result.fold(
         (failure) => emit(state.copyWith(isInProgress: false, isChannelCreated: false, error: failure)),
-        (_) => emit(
+        (channel) => emit(
           state.copyWith(
             isInProgress: false,
             isChannelCreated: true,
+            activatedChannel: channel,
             // Reset user selection and channel name after successful creation
             listOfSelectedUsers: {},
             listOfSelectedUserIDs: {},
@@ -190,19 +197,77 @@ class ChatManagementCubit extends Cubit<ChatManagementState> {
       );
     } catch (e) {
       // Handle unexpected errors
-      emit(
-        state.copyWith(
-          isInProgress: false,
-          isChannelCreated: false,
-          error: ChatFailureEnum.channelCreateFailure,
+      emit(state.copyWith(isInProgress: false, error: ChatFailureEnum.channelCreateFailure));
+    }
+  }
+
+  /// Initiates a private 1-to-1 chat with a specific user
+  /// 
+  /// This ensures that the same two people always share the same persistent chat room.
+  Future<void> startPrivateChat(String targetUserId) async {
+    if (state.isInProgress) return;
+    
+    emit(state.copyWith(isInProgress: true, error: null, isChannelCreated: false, activatedChannel: null));
+    
+    try {
+      final result = await _chatRepository.getOrCreatePrivateChannel(targetUserId: targetUserId);
+      
+      result.fold(
+        (failure) => emit(state.copyWith(isInProgress: false, isChannelCreated: false, error: failure)),
+        (channel) => emit(
+          state.copyWith(
+            isInProgress: false,
+            isChannelCreated: true,
+            activatedChannel: channel,
+          ),
         ),
       );
+    } catch (e) {
+      emit(state.copyWith(isInProgress: false, error: ChatFailureEnum.channelCreateFailure));
+    }
+  }
+
+  /// Joins an existing group channel by its ID
+  Future<void> joinChannel({required String channelId}) async {
+    if (state.isInProgress) return;
+    
+    emit(state.copyWith(isInProgress: true, error: null));
+    
+    try {
+      final currentUserId = _authCubit.state.authUser.id;
+      final result = await _chatRepository.addMemberToChannel(
+        channelId: channelId,
+        userId: currentUserId,
+      );
+      
+      result.fold(
+        (failure) => emit(state.copyWith(isInProgress: false, error: failure)),
+        (_) => emit(state.copyWith(isInProgress: false)),
+      );
+    } catch (e) {
+      emit(state.copyWith(isInProgress: false, error: ChatFailureEnum.channelCreateFailure));
     }
   }
 
   //
   // User selection methods
   //
+
+  /// Toggles a user selection by their unique ID
+  void toggleUserSelectionById(String userId, {bool isGroup = false}) {
+    final listOfSelectedUserIDs = {...state.listOfSelectedUserIDs};
+    
+    if (listOfSelectedUserIDs.contains(userId)) {
+      listOfSelectedUserIDs.remove(userId);
+    } else {
+      if (!isGroup) {
+        listOfSelectedUserIDs.clear();
+      }
+      listOfSelectedUserIDs.add(userId);
+    }
+    
+    emit(state.copyWith(listOfSelectedUserIDs: listOfSelectedUserIDs));
+  }
 
   /// Selects or deselects a user when creating a chat
   ///

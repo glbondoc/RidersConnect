@@ -13,6 +13,7 @@ class ChatManagementState extends Equatable {
     this.listOfSelectedUserIDs = const {},
     this.listOfSelectedUsers = const {},
     this.currentUserChannels = const [],
+    this.activatedChannel,
     this.error,
   });
 
@@ -25,6 +26,7 @@ class ChatManagementState extends Equatable {
   final Set<String> listOfSelectedUserIDs;
   final Set<User> listOfSelectedUsers;
   final List<Channel> currentUserChannels;
+  final Channel? activatedChannel;
   final ChatFailureEnum? error;
 
   @override
@@ -38,6 +40,7 @@ class ChatManagementState extends Equatable {
         listOfSelectedUserIDs,
         listOfSelectedUsers,
         currentUserChannels,
+        activatedChannel,
         error,
       ];
 
@@ -51,6 +54,7 @@ class ChatManagementState extends Equatable {
     Set<String>? listOfSelectedUserIDs,
     Set<User>? listOfSelectedUsers,
     List<Channel>? currentUserChannels,
+    Channel? activatedChannel,
     ChatFailureEnum? error,
   }) {
     return ChatManagementState(
@@ -63,6 +67,7 @@ class ChatManagementState extends Equatable {
       listOfSelectedUserIDs: listOfSelectedUserIDs ?? this.listOfSelectedUserIDs,
       listOfSelectedUsers: listOfSelectedUsers ?? this.listOfSelectedUsers,
       currentUserChannels: currentUserChannels ?? this.currentUserChannels,
+      activatedChannel: activatedChannel ?? this.activatedChannel,
       error: error ?? this.error,
     );
   }

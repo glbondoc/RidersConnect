@@ -26,49 +26,33 @@ Widget bottomNavigationBuilder(BuildContext context) {
     ),
     child: SafeArea(
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 16),
+        padding: const EdgeInsets.symmetric(vertical: 8),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceAround,
           children: [
             _buildNavItem(
               context: context,
-              icon: CupertinoIcons.bubble_left,
-              activeIcon: CupertinoIcons.bubble_left_fill,
-              label: '',
+              icon: Icons.chat_bubble_outline_rounded,
+              activeIcon: Icons.chat_bubble_rounded,
+              label: 'Home',
               isSelected: currentIndex == 0,
               onTap: () => _onItemTapped(0, context),
             ),
             _buildNavItem(
               context: context,
-              icon: CupertinoIcons.heart,
-              activeIcon: CupertinoIcons.heart_fill,
-              label: '',
-              isSelected: false,
-              onTap: () {},
-            ),
-            _buildNavItem(
-              context: context,
-              icon: CupertinoIcons.camera,
-              activeIcon: CupertinoIcons.camera_fill,
-              label: '',
-              isSelected: false,
-              onTap: () {},
-            ),
-            _buildNavItem(
-              context: context,
-              icon: CupertinoIcons.bookmark,
-              activeIcon: CupertinoIcons.bookmark_fill,
-              label: '',
-              isSelected: false,
-              onTap: () {},
-            ),
-            _buildNavItem(
-              context: context,
-              icon: CupertinoIcons.person,
-              activeIcon: CupertinoIcons.person_fill,
-              label: '',
+              icon: Icons.place_outlined,
+              activeIcon: Icons.place_rounded,
+              label: 'Tarlac Spots',
               isSelected: currentIndex == 1,
               onTap: () => _onItemTapped(1, context),
+            ),
+            _buildNavItem(
+              context: context,
+              icon: Icons.person_outline_rounded,
+              activeIcon: Icons.person_rounded,
+              label: 'You',
+              isSelected: currentIndex == 2,
+              onTap: () => _onItemTapped(2, context),
             ),
           ],
         ),
@@ -79,7 +63,7 @@ Widget bottomNavigationBuilder(BuildContext context) {
 
 /// Builds an individual navigation item
 ///
-/// Displays an icon with optional label and handles tap events
+/// Displays an icon with a text label below it
 Widget _buildNavItem({
   required BuildContext context,
   required IconData icon,
@@ -93,19 +77,30 @@ Widget _buildNavItem({
     highlightColor: transparent,
     splashColor: transparent,
     borderRadius: BorderRadius.circular(12),
-    child: Container(
-      width: 56,
-      height: 56,
-      decoration: BoxDecoration(
-        color: isSelected ? customIndigoColor.withValues(alpha: 0.12) : transparent,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Center(
-        child: Icon(
-          isSelected ? activeIcon : icon,
-          color: isSelected ? customIndigoColor : customGreyColor700,
-          size: isSelected ? 30 : 26,
-        ),
+    child: AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      width: 90,
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            isSelected ? activeIcon : icon,
+            color: isSelected ? customIndigoColor : customGreyColor600,
+            size: 28,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            label,
+            style: TextStyle(
+              color: isSelected ? customIndigoColor : customGreyColor600,
+              fontSize: 12,
+              fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
       ),
     ),
   );
@@ -118,8 +113,11 @@ int _calculateSelectedIndex(BuildContext context) {
   if (location == RouterEnum.dashboardView.routeName) {
     return 0;
   }
-  if (location == RouterEnum.profileView.routeName) {
+  if (location == RouterEnum.tarlacSpotsView.routeName) {
     return 1;
+  }
+  if (location == RouterEnum.profileView.routeName) {
+    return 2;
   }
   return 0;
 }
@@ -131,6 +129,9 @@ void _onItemTapped(int index, BuildContext context) {
       GoRouter.of(context).go(RouterEnum.dashboardView.routeName);
       break;
     case 1:
+      GoRouter.of(context).go(RouterEnum.tarlacSpotsView.routeName);
+      break;
+    case 2:
       GoRouter.of(context).go(RouterEnum.profileView.routeName);
       break;
   }

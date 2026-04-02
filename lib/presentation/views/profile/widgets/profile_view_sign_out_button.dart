@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_gen/gen_l10n/app_localizations.dart';
+import 'package:flutter_social_chat/l10n/app_localizations.dart';
 import 'package:flutter_social_chat/core/constants/enums/router_enum.dart';
 import 'package:flutter_social_chat/core/di/dependency_injector.dart';
 import 'package:flutter_social_chat/presentation/blocs/auth_session/auth_session_cubit.dart';
@@ -195,155 +195,26 @@ class _ProfileViewSignOutButtonState extends State<ProfileViewSignOutButton> {
     );
   }
 
-  /// Carefully handles Stream Chat disconnection to prevent race conditions
-  Future<void> _disconnectStreamChat() async {
-    // Store reference to ChatManagementCubit to avoid context use during async operation
-    ChatManagementCubit? chatManagementCubit;
-    if (mounted) {
-      try {
-        chatManagementCubit = context.read<ChatManagementCubit>();
-      } catch (e) {
-        // Ignore error getting cubit reference
-      }
-    }
-
-    try {
-      final client = getIt<StreamChatClient>();
-
-      // Check if client exists and is connected
-      if (client.state.currentUser != null) {
-        // Reset Chat Management cubit to clean up subscriptions first
-        if (chatManagementCubit != null) {
-          await chatManagementCubit.reset();
-          // Give time for subscriptions to be cleaned up
-          await Future.delayed(const Duration(milliseconds: 200));
-        }
-
-        // Disconnect in stages to prevent race conditions
-        await _disconnectChannels(client);
-        await _disconnectUser(client);
-
-        // Verify disconnection was successful
-        if (client.state.currentUser != null) {
-          // Force disconnect as a fallback mechanism
-          await client.disconnectUser(flushChatPersistence: true);
-          await Future.delayed(const Duration(milliseconds: 300));
-        }
-      }
-    } catch (e) {
-      // Log the error but continue with sign-out process
-      debugPrint('Error disconnecting from Stream Chat: $e');
-    }
-  }
-
-  /// Disconnects all active channels
-  Future<void> _disconnectChannels(StreamChatClient client) async {
-    try {
-      // Create a copy of the channels to avoid concurrent modification
-      final channelsCopy = Map<String, Channel>.from(client.state.channels);
-
-      // Close all active channels
-      for (final entry in channelsCopy.entries) {
-        try {
-          // Don't await inside loop to avoid waiting sequentially
-          entry.value.dispose();
-        } catch (e) {
-          // Ignore individual channel disposal errors
-        }
-      }
-
-      // Allow time for channel disposal to complete
-      await Future.delayed(const Duration(milliseconds: 200));
-    } catch (e) {
-      debugPrint('Error disposing channels: $e');
-    }
-  }
-
-  /// Disconnects the user from Stream Chat
-  Future<void> _disconnectUser(StreamChatClient client) async {
-    try {
-      // Check if the client is still connected
-      if (client.state.currentUser != null) {
-        // Disconnect with persistence flush
-        await client.disconnectUser(flushChatPersistence: true);
-
-        // Allow more time for disconnection to complete
-        await Future.delayed(const Duration(milliseconds: 300));
-
-        // Verify disconnection was successful
-        if (client.state.currentUser != null) {
-          debugPrint('First disconnect attempt failed, trying again...');
-          // Try again with different approach
-          await Future.delayed(const Duration(milliseconds: 200));
-          await client.dispose();
-        }
-      }
-    } catch (e) {
-      debugPrint('Error disconnecting user: $e');
-      // Try alternative disconnection method as fallback
-      try {
-        await client.dispose();
-      } catch (e2) {
-        debugPrint('Error on fallback disposal: $e2');
-      }
-    }
-  }
-
   /// Performs the sign-out process
   Future<void> _performSignOut(BuildContext context) async {
     // Prevent multiple sign-out attempts
     if (_isSigningOut) return;
+    
     setState(() => _isSigningOut = true);
-
-    // Get references to required cubits before async operations
-    final cubits = _getCubitReferences(context);
 
     // Show loading indicator
     CustomLoadingIndicator.reset();
     _safelyShowLoadingIndicator(context);
 
     try {
-      // Perform sign-out steps in sequence with proper error handling
-      await _disconnectStreamChat();
-      await _resetCubits(cubits);
-      await _clearStorage();
-
-      // Finally trigger auth sign-out
-      await cubits.authCubit.signOut();
+      // Use the AuthSessionCubit for the entire sign-out process
+      // which handles disconnection and data cleanup
+      await context.read<AuthSessionCubit>().signOut();
     } catch (e) {
       debugPrint('Error during sign-out process: $e');
-      // Reset sign-out flag if there was an error
       if (mounted) {
         setState(() => _isSigningOut = false);
       }
-    }
-  }
-
-  /// Gets references to all required cubits
-  ({PhoneNumberSignInCubit phoneCubit, ChatSessionCubit chatCubit, AuthSessionCubit authCubit}) _getCubitReferences(
-    BuildContext context,
-  ) {
-    return (
-      phoneCubit: context.read<PhoneNumberSignInCubit>(),
-      chatCubit: context.read<ChatSessionCubit>(),
-      authCubit: context.read<AuthSessionCubit>()
-    );
-  }
-
-  /// Resets all cubits to clear state
-  Future<void> _resetCubits(
-    ({PhoneNumberSignInCubit phoneCubit, ChatSessionCubit chatCubit, AuthSessionCubit authCubit}) cubits,
-  ) async {
-    cubits.phoneCubit.reset();
-    cubits.chatCubit.reset();
-  }
-
-  /// Clears the hydrated storage
-  Future<void> _clearStorage() async {
-    try {
-      await HydratedBloc.storage.clear();
-    } catch (e) {
-      // Ignore storage clearing errors
     }
   }
 }

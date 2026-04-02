@@ -18,12 +18,15 @@ abstract class IChatRepository {
   /// Connects the current authenticated user to the chat service
   Future<Either<ChatFailureEnum, Unit>> connectTheCurrentUser();
 
-  /// Creates a new chat channel with the specified members and metadata
+  /// Gets or creates a persistent private 1-to-1 chat channel
   /// 
-  /// [listOfMemberIDs] must contain at least one member
-  /// [channelName] is the display name for the channel
-  /// [channelImageUrl] is the avatar/image URL for the channel
-  Future<Either<ChatFailureEnum, Unit>> createNewChannel({
+  /// This ensures that the same two people always share the same chat room.
+  Future<Either<ChatFailureEnum, Channel>> getOrCreatePrivateChannel({
+    required String targetUserId,
+  });
+
+  /// Creates a new chat channel (usually for groups)
+  Future<Either<ChatFailureEnum, Channel>> createNewChannel({
     required List<String> listOfMemberIDs,
     required String channelName,
     required String channelImageUrl,
@@ -38,5 +41,17 @@ abstract class IChatRepository {
     required int sizeOfTheTakenPhoto,
     required String channelId,
     required String pathOfTheTakenPhoto,
+  });
+
+  /// Adds a user to an existing channel
+  Future<Either<ChatFailureEnum, Unit>> addMemberToChannel({
+    required String channelId,
+    required String userId,
+  });
+
+  /// Removes a user from an existing channel
+  Future<Either<ChatFailureEnum, Unit>> removeMemberFromChannel({
+    required String channelId,
+    required String userId,
   });
 }

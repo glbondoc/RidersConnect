@@ -237,14 +237,6 @@ class _DashboardViewState extends State<DashboardView> with AutomaticKeepAliveCl
     });
   }
 
-  /// Handle search text changes
-  void _handleSearchTextChanged(String text) {
-    setState(() {
-      _searchText = text;
-    });
-    _channelListController?.refresh();
-  }
-
   /// Navigate to channel view
   void _navigateToChannel(Channel channel) {
     context.go(RouterEnum.chatView.routeName, extra: {'channel': channel});
@@ -290,12 +282,11 @@ class _DashboardViewState extends State<DashboardView> with AutomaticKeepAliveCl
     return Column(
       children: [
         const DashboardViewHeader(),
-        DashboardViewSearchField(controller: _searchController, onSearchChanged: _handleSearchTextChanged),
          _channelListController == null
                 ? DashboardViewEmptyStateWidget(onRetry: _ensureChatConnection)
                 : DashboardViewListView(
                     controller: _channelListController!,
-                    searchText: _searchText,
+                    searchText: '',
                     onChannelTap: _navigateToChannel,
                     onSearchResultsChanged: (hasNoResults) {
                       if (_hasNoResults != hasNoResults) {

@@ -114,7 +114,39 @@ class ChatRepository implements IChatRepository {
   }
 
   @override
-  Future<Either<ChatFailureEnum, Unit>> createNewChannel({
+  Future<Either<ChatFailureEnum, Channel>> getOrCreatePrivateChannel({
+    required String targetUserId,
+  }) async {
+    try {
+      final currentUser = _streamChatClient.state.currentUser;
+      if (currentUser == null || targetUserId.isEmpty) {
+        return left(ChatFailureEnum.connectionFailure);
+      }
+
+      final currentUserId = currentUser.id;
+
+      // Create a deterministic ID by sorting the two user IDs
+      final ids = [currentUserId, targetUserId]..sort();
+      final deterministicId = ids.join('_');
+
+      final channel = _streamChatClient.channel(
+        'messaging',
+        id: deterministicId,
+        extraData: {
+          'members': [currentUserId, targetUserId],
+        },
+      );
+
+      await channel.watch().timeout(const Duration(seconds: 30));
+      return right(channel);
+    } catch (e) {
+      debugPrint('Error getting/creating private channel: $e');
+      return left(ChatFailureEnum.channelCreateFailure);
+    }
+  }
+
+  @override
+  Future<Either<ChatFailureEnum, Channel>> createNewChannel({
     required List<String> listOfMemberIDs,
     required String channelName,
     required String channelImageUrl,
@@ -126,17 +158,19 @@ class ChatRepository implements IChatRepository {
 
       final randomId = const Uuid().v1();
 
-      await _streamChatClient.createChannel(
+      final channel = _streamChatClient.channel(
         'messaging',
-        channelId: randomId,
-        channelData: {
+        id: randomId,
+        extraData: {
           'members': listOfMemberIDs,
           'name': channelName,
           'image': channelImageUrl,
           'created_at': DateTime.now().toIso8601String(),
         },
       );
-      return right(unit);
+
+      await channel.watch().timeout(const Duration(seconds: 30));
+      return right(channel);
     } catch (e) {
       debugPrint('Error creating channel: $e');
       return left(ChatFailureEnum.channelCreateFailure);
@@ -192,6 +226,36 @@ class ChatRepository implements IChatRepository {
     } catch (e) {
       debugPrint('Error sending photo message: $e');
       return left(ChatFailureEnum.imageUploadFailure);
+    }
+  }
+
+  @override
+  Future<Either<ChatFailureEnum, Unit>> addMemberToChannel({
+    required String channelId,
+    required String userId,
+  }) async {
+    try {
+      final channel = _streamChatClient.channel('messaging', id: channelId);
+      await channel.addMembers([userId]);
+      return right(unit);
+    } catch (e) {
+      debugPrint('Error adding member to channel: $e');
+      return left(ChatFailureEnum.channelCreateFailure);
+    }
+  }
+
+  @override
+  Future<Either<ChatFailureEnum, Unit>> removeMemberFromChannel({
+    required String channelId,
+    required String userId,
+  }) async {
+    try {
+      final channel = _streamChatClient.channel('messaging', id: channelId);
+      await channel.removeMembers([userId]);
+      return right(unit);
+    } catch (e) {
+      debugPrint('Error removing member from channel: $e');
+      return left(ChatFailureEnum.channelCreateFailure);
     }
   }
 }

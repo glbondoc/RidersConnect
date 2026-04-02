@@ -2,7 +2,7 @@ import 'package:bot_toast/bot_toast.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_gen/gen_l10n/app_localizations.dart';
+import 'package:flutter_social_chat/l10n/app_localizations.dart';
 import 'package:flutter_social_chat/core/constants/enums/auth_failure_enum.dart';
 import 'package:flutter_social_chat/core/constants/enums/router_enum.dart';
 import 'package:flutter_social_chat/presentation/blocs/auth_session/auth_session_cubit.dart';
@@ -184,6 +184,11 @@ class _SmsVerificationViewState extends State<SmsVerificationView> {
       AuthFailureEnum.smsTimeout => localizations?.smsTimeout ?? '',
       AuthFailureEnum.sessionExpired => localizations?.sessionExpired ?? '',
       AuthFailureEnum.invalidVerificationCode => localizations?.invalidVerificationCode ?? '',
+      AuthFailureEnum.invalidCredentials => 'Invalid username or password',
+      AuthFailureEnum.usernameAlreadyInUse => 'Username already exists',
+      AuthFailureEnum.weakPassword => 'Password is too weak',
+      AuthFailureEnum.operationNotAllowed => 'Email/Password sign-in not enabled in Firebase Console',
+      AuthFailureEnum.permissionDenied => 'Database permission denied (Check Firestore rules)',
     };
   }
 

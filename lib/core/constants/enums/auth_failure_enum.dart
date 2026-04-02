@@ -5,4 +5,9 @@ enum AuthFailureEnum {
   smsTimeout,
   sessionExpired,
   invalidVerificationCode,
+  invalidCredentials,
+  usernameAlreadyInUse,
+  weakPassword,
+  operationNotAllowed,
+  permissionDenied,
 } 

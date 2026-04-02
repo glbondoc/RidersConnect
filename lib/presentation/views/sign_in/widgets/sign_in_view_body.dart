@@ -23,8 +23,12 @@ class SignInViewBody extends StatelessWidget {
             width: size.width,
             height: size.height / 2.4,
             decoration: const BoxDecoration(
-              color: customIndigoColor,
-              borderRadius: BorderRadius.only(bottomRight: Radius.circular(28), bottomLeft: Radius.circular(28)),
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [customOrangeColor, customOrangeColorSecondary],
+              ),
+              borderRadius: BorderRadius.only(bottomRight: Radius.circular(40), bottomLeft: Radius.circular(40)),
             ),
           ),
           Lottie.asset(
